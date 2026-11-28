@@ -675,26 +675,7 @@
             {
               "id": "h_linux",
               "label": "Linux 主机",
-              "weight": 98,
-              "extra_dots": 4,
-              "children": [
-                {
-                  "label": "24h 常驻守护",
-                  "weight": 56
-                },
-                {
-                  "label": "PostgreSQL 记忆库",
-                  "weight": 48
-                },
-                {
-                  "label": "本地 Web 预览",
-                  "weight": 44
-                },
-                {
-                  "label": "阿里云 OSS 备份",
-                  "weight": 38
-                }
-              ]
+              "weight": 98
             }
           ]
         },
@@ -704,54 +685,17 @@
             {
               "id": "h_win",
               "label": "办公 Win 主机",
-              "weight": 84,
-              "extra_dots": 3,
-              "children": [
-                {
-                  "label": "Tailscale + SSH",
-                  "weight": 50
-                },
-                {
-                  "label": "UE 编辑器与文档",
-                  "weight": 40
-                },
-                {
-                  "label": "侧边任务队列",
-                  "weight": 32
-                }
-              ]
+              "weight": 84
             },
             {
               "id": "h_mac",
               "label": "MacBook Pro",
-              "weight": 78,
-              "extra_dots": 3,
-              "children": [
-                {
-                  "label": "Colima 容器常驻",
-                  "weight": 42
-                },
-                {
-                  "label": "家庭自动化中枢",
-                  "weight": 44
-                }
-              ]
+              "weight": 78
             },
             {
               "id": "h_gpu",
               "label": "家用显卡机",
-              "weight": 64,
-              "extra_dots": 3,
-              "children": [
-                {
-                  "label": "IndexTTS 语音合成",
-                  "weight": 42
-                },
-                {
-                  "label": "本地 GPU 算力",
-                  "weight": 34
-                }
-              ]
+              "weight": 64
             }
           ]
         },
@@ -762,25 +706,41 @@
               "id": "h_ha",
               "label": "Home Assistant",
               "weight": 90,
-              "extra_dots": 5,
+              "extra_dots": 4,
               "children": [
                 {
-                  "label": "格力空调守温",
-                  "weight": 54
+                  "label": "格力卧室空调",
+                  "weight": 58
                 },
                 {
-                  "label": "米家与霍曼设备",
-                  "weight": 38
+                  "label": "格力衣帽间空调",
+                  "weight": 40
                 },
                 {
-                  "label": "窗帘与全屋灯光",
+                  "label": "电动窗帘",
+                  "weight": 44
+                },
+                {
+                  "label": "霍曼宠物设备",
+                  "weight": 42
+                },
+                {
+                  "label": "米家循环扇",
                   "weight": 34
                 },
                 {
-                  "label": "语音对话大脑",
+                  "label": "小爱蓝牙网关",
                   "weight": 32
+                },
+                {
+                  "label": "全屋智能灯具",
+                  "weight": 36
                 }
               ]
+            },
+            {
+              "label": "血氧仪",
+              "weight": 44
             }
           ]
         },
@@ -788,35 +748,12 @@
           "label": "手机/平板",
           "items": [
             {
-              "label": "安卓手机 ADB",
-              "weight": 54,
-              "extra_dots": 3,
-              "children": [
-                {
-                  "label": "无线调试控制",
-                  "weight": 30
-                },
-                {
-                  "label": "云短信安全桥",
-                  "weight": 28
-                }
-              ]
-            },
-            {
-              "label": "健康穿戴设备",
-              "weight": 42,
-              "extra_dots": 2,
-              "children": [
-                {
-                  "label": "血氧与睡眠同步",
-                  "weight": 30
-                }
-              ]
+              "label": "安卓手机",
+              "weight": 54
             },
             {
               "label": "iPad mini",
-              "weight": 22,
-              "extra_dots": 1
+              "weight": 26
             }
           ]
         }

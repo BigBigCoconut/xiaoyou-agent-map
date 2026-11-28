@@ -236,7 +236,7 @@ def _collect_leaf_labels(item: dict[str, Any], acc: set[str]) -> int:
 
 def calc_auto_hero_count(sid: str, groups_out: list[dict[str, Any]]) -> int:
     """按统一零作弊规则自动计算每个大区的一级计数（彻底忽略手填数字）。"""
-    if sid in ("hardware", "entry", "memory"):
+    if sid in ("entry", "memory"):
         seen: set[str] = set()
         for g in groups_out:
             for it in g["items"]:
@@ -245,7 +245,7 @@ def calc_auto_hero_count(sid: str, groups_out: list[dict[str, Any]]) -> int:
                     seen.add(lbl.lower())
         return len(seen)
 
-    if sid in ("usage", "tools"):
+    if sid in ("usage", "tools", "hardware"):
         leaves: set[str] = set()
         total_dots = 0
         for g in groups_out:
