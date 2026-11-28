@@ -163,5 +163,5 @@ python3 scripts/build.py my_agent.json
 5. 渲染交互网页 `output/<name>_map.html` 并自动调用本机 Chrome / Edge 导出高清图片 `output/<name>_map.png`
 
 完成后：
-- 如果生成了 `.png`，请直接把图片发给用户（同时告知本次抽中的 5 个标签）。
-- 如果本机未装浏览器导致仅生成了 `.html`，请把 `.html` 路径告知用户，提醒用户用任意浏览器打开后点击右下角「保存高清 PNG」。
+- 请**同时**把生成的 `output/<name>_map.png` 高清图和可交互网页 `output/<name>_map.html` 一起发给用户（同时告知本次抽中的 5 个标签）。
+- 如果本机未装浏览器导致仅生成了 `.html`，请把 `.html` 发给用户，提醒用户用任意浏览器打开后点击右下角「保存高清 PNG」。

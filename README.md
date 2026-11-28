@@ -10,7 +10,7 @@
 
 直接把下面这句话发给你的 Agent 就行：
 
-> 请克隆 `https://github.com/BigBigCoconut/xiaoyou-agent-map`，严格按照里面的 `PROMPT.md` 盘点我的真实数据，填好 `my_agent.json` 后运行 `python3 scripts/build.py my_agent.json`，把生成的全景图发给我。
+> 请克隆 `https://github.com/BigBigCoconut/xiaoyou-agent-map`，严格按照里面的 `PROMPT.md` 盘点我的真实数据，填好 `my_agent.json` 后运行 `python3 scripts/build.py my_agent.json`，把生成的全景图和可交互网页一起发给我。
 
 ## 为什么这套模板不会画歪？
 

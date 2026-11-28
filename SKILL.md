@@ -13,4 +13,4 @@ description: Use when the user asks to generate their AI Agent capability panora
 4. 在仓库根目录写出 `my_agent.json`（参考 `examples/sample_input.json`），**严禁修改 `template/` 和 `scripts/`**。
 5. 运行 `python3 scripts/build.py my_agent.json`：
    - 若脚本报隐私拦截、二级白名单错误或错词校验失败，按提示修正 `my_agent.json` 后重跑。
-   - 成功后将生成的 `output/<name>_map.png`（若无本机浏览器则提供 `output/<name>_map.html`）交付给用户，并附上本次抽中的 5 个标签。
+   - 成功后**同时**将生成的 `output/<name>_map.png` 与可交互网页 `output/<name>_map.html` 一起交付给用户，并附上本次抽中的 5 个标签。（若本机未装浏览器导致未生成 `.png`，则交付 `output/<name>_map.html` 并提醒用户用浏览器打开后点击右下角「保存高清 PNG」。）
