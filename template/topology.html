@@ -1,0 +1,1894 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>__PAGE_TITLE__</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    html, body {
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background: #101217;
+      font-family: 'Noto Sans CJK SC', 'PingFang SC', 'Microsoft YaHei', 'WenQuanYi Zen Hei', 'Inter', 'Helvetica Neue', system-ui, -apple-system, sans-serif;
+      -webkit-font-smoothing: antialiased;
+    }
+    #stage {
+      width: 100vw;
+      height: 100vh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      cursor: grab;
+      user-select: none;
+    }
+    #stage.dragging { cursor: grabbing; }
+    svg#topo {
+      width: 100%;
+      height: 100%;
+      display: block;
+    }
+    .node-group, .label-el, .link-el, .dot-el {
+      transition: opacity 0.2s ease;
+    }
+    .dimmed { opacity: 0.12 !important; }
+    .highlighted { opacity: 1 !important; }
+    #tooltip {
+      position: fixed;
+      right: 24px;
+      top: 24px;
+      background: rgba(18, 21, 28, 0.96);
+      border: 1.5px solid rgba(242, 240, 235, 0.35);
+      border-radius: 2px;
+      padding: 12px 16px;
+      box-shadow: 4px 4px 0 rgba(0, 0, 0, 0.45);
+      pointer-events: none;
+      opacity: 0;
+      transform: translateY(-4px);
+      transition: opacity 0.16s ease, transform 0.16s ease;
+      max-width: 310px;
+      z-index: 20;
+    }
+    #tooltip.visible {
+      opacity: 1;
+      transform: translateY(0);
+    }
+    #tooltip .tt-cat {
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: 0.05em;
+      margin-bottom: 3px;
+    }
+    #tooltip .tt-title {
+      font-size: 16px;
+      font-weight: 800;
+      color: #F2F0EB;
+      margin-bottom: 4px;
+    }
+    #tooltip .tt-meta {
+      font-size: 12px;
+      color: #9CA3AF;
+      line-height: 1.45;
+    }
+    #export-btn {
+      position: fixed;
+      right: 20px;
+      bottom: 20px;
+      z-index: 30;
+      background: rgba(24, 28, 36, 0.88);
+      color: #F2F0EB;
+      border: 1px solid rgba(242, 240, 235, 0.22);
+      border-radius: 6px;
+      padding: 8px 14px;
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+      backdrop-filter: blur(6px);
+      transition: background 0.15s ease, border-color 0.15s ease;
+    }
+    #export-btn:hover {
+      background: #BD4B3E;
+      border-color: #BD4B3E;
+    }
+    @media print { #export-btn { display: none !important; } }
+  </style>
+</head>
+<body>
+  <div id="stage">
+    <svg id="topo" viewBox="0 0 2400 2000" preserveAspectRatio="xMidYMid meet" xmlns="http://www.w3.org/2000/svg"></svg>
+  </div>
+  <div id="tooltip">
+    <div class="tt-cat" id="tt-cat"></div>
+    <div class="tt-title" id="tt-title"></div>
+    <div class="tt-meta" id="tt-meta"></div>
+  </div>
+
+  <button id="export-btn" type="button" title="导出高清 PNG 图片">保存高清 PNG</button>
+  <script>
+    const DATA = __DATA_JSON__;
+
+    // 冷峻瑞士工业海报 · 深色考究六大区色板（Braun × Teenage Engineering × 博物馆矿物质感专色）
+    const INK_PALETTE = {
+      usage:    { fill: "#BD4B3E", l1Text: "#F7F6F2", ink: "#E89E95", inkMid: "#A87670", tint: "#3B2021" },
+      tools:    { fill: "#4674B0", l1Text: "#F7F6F2", ink: "#9DBCE6", inkMid: "#748CAD", tint: "#1E2D42" },
+      models:   { fill: "#C99244", l1Text: "#101217", ink: "#EBC687", inkMid: "#AD9162", tint: "#382B19" },
+      hardware: { fill: "#398278", l1Text: "#F7F6F2", ink: "#88CFC5", inkMid: "#649992", tint: "#1A3330" },
+      entry:    { fill: "#4B8558", l1Text: "#F7F6F2", ink: "#99CFA3", inkMid: "#709978", tint: "#1E3323" },
+      memory:   { fill: "#7B6BB0", l1Text: "#F7F6F2", ink: "#BEB3E6", inkMid: "#8B82AD", tint: "#2B263F" }
+    };
+
+    // 确定性随机数生成器
+    function mulberry32(seed) {
+      let a = seed >>> 0;
+      return function () {
+        a |= 0;
+        a = (a + 0x6D2B79F5) | 0;
+        let t = Math.imul(a ^ (a >>> 15), 1 | a);
+        t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+        return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+      };
+    }
+
+    const rng = mulberry32(20261130);
+    // v12: 无限平面自由分散，以 (0, 0) 为原点，不设画布边框
+    const CX = 0, CY = 0;
+
+    // 比例尺函数：flow 15..100 连续幂次缩放，v12 最小字号 >= 10.0px，封顶 22.0px
+    function flowT(flow) {
+      return Math.pow(Math.max(0, (flow - 15) / 85), 1.40);
+    }
+    function calcFontSize(flow) {
+      return 10.0 + flowT(flow) * (22.0 - 10.0);
+    }
+
+    // 二级分类智能分行（适配圆内居中排布）
+    function splitL2Lines(label) {
+      if (label.length <= 3) return [label];
+      if (label.includes(" ") && label.includes("/")) {
+        const sp = label.split(/\s+/);
+        if (sp.length === 2 && sp[1].includes("/")) {
+          const sl = sp[1].split("/");
+          return [sp[0], sl[0], "/" + sl[1]];
+        }
+      }
+      if (label.includes(" ")) {
+        const parts = label.split(/\s+/);
+        if (parts.length === 2) return parts;
+      }
+      if (label.includes("/")) {
+        const idx = label.indexOf("/");
+        const p1 = label.slice(0, idx + 1);
+        const p2 = label.slice(idx + 1);
+        if (p1.length <= 5 && p2.length <= 5) return [p1, p2];
+        return [label.slice(0, idx), label.slice(idx)];
+      }
+      if (label === "官方会员登录") return ["官方", "会员登录"];
+      const mid = Math.floor(label.length / 2);
+      return [label.slice(0, mid), label.slice(mid)];
+    }
+
+    // 扁平化图结构
+    const nodes = [];
+    const edges = [];
+    const nodeById = {};
+    const dots = [];
+
+    const l0Node = {
+      id: DATA.center.id,
+      level: 0,
+      label: DATA.center.label,
+      sub: DATA.center.sub,
+      x: CX,
+      y: CY,
+      vx: 0,
+      vy: 0,
+      r: 96,
+      fixed: true,
+      catId: "root",
+      color: "#1C222B",
+      ink: "#1C222B"
+    };
+    nodes.push(l0Node);
+    nodeById[l0Node.id] = l0Node;
+
+    const l1Nodes = [];
+    const l2Nodes = [];
+    const itemNodes = [];
+
+    DATA.categories.forEach((cat, catIdx) => {
+      const pal = INK_PALETTE[cat.id] || { fill: cat.color, ink: cat.colorDark, inkMid: cat.colorDark };
+      const l1R = Math.round(66 + ((cat.radiusRatio - 0.78) / (1.00 - 0.78)) * 16);
+      const rad = (cat.angleDeg * Math.PI) / 180;
+      const l1x = CX + Math.cos(rad) * cat.dist;
+      const l1y = CY + Math.sin(rad) * cat.dist;
+
+      const l1Node = {
+        id: cat.id,
+        level: 1,
+        label: cat.label,
+        heroNum: cat.heroNum || "",
+        heroUnit: cat.heroUnit || "",
+        stat: cat.stat,
+        catId: cat.id,
+        catLabel: cat.label,
+        color: pal.fill,
+        l1Text: pal.l1Text || "#F7F6F2",
+        ink: pal.ink,
+        inkMid: pal.inkMid,
+        tint: pal.tint,
+        angleDeg: cat.angleDeg,
+        angleRad: rad,
+        targetDist: cat.dist,
+        x: l1x,
+        y: l1y,
+        vx: 0,
+        vy: 0,
+        r: l1R,
+        parent: l0Node
+      };
+      nodes.push(l1Node);
+      l1Nodes.push(l1Node);
+      nodeById[l1Node.id] = l1Node;
+      edges.push({ source: l0Node, target: l1Node, level: 1, cat: { ...cat, color: pal.fill } });
+
+      const gCount = cat.groups.length;
+      const fanSpread = Math.min(2.15, 0.42 * gCount + 0.36);
+
+      cat.groups.forEach((grp, gIdx) => {
+        const gFrac = gCount === 1 ? 0 : (gIdx / (gCount - 1)) - 0.5;
+        const gAngle = rad + gFrac * fanSpread;
+        let totalFlow = 0;
+        grp.items.forEach(it => {
+          totalFlow += it.flow;
+          if (it.children) it.children.forEach(ch => { totalFlow += ch.flow * 0.4; });
+        });
+        // v12: 二级节点改回「文字入圆」，中号扁平圆 (r ≈ 30~42px)，文字 12.5~14.5px 粗体
+        const l2FontSize = Number((12.5 + Math.min(2.0, totalFlow / 200)).toFixed(1));
+        const l2Lines = splitL2Lines(grp.label);
+        const l2R = Number(Math.min(40, Math.max(30, 27 + Math.sqrt(totalFlow) * 0.42)).toFixed(1));
+        const l2Dist = 186 + (gIdx % 2) * 32 + (catIdx % 2) * 12;
+        const l2x = l1x + Math.cos(gAngle) * l2Dist;
+        const l2y = l1y + Math.sin(gAngle) * l2Dist;
+
+        const l2Node = {
+          id: `${cat.id}_g${gIdx}`,
+          level: 2,
+          label: grp.label,
+          lines: l2Lines,
+          totalFlow,
+          catId: cat.id,
+          catLabel: cat.label,
+          color: pal.fill,
+          ink: pal.ink,
+          inkMid: pal.inkMid,
+          tint: pal.tint,
+          angleRad: gAngle,
+          x: l2x,
+          y: l2y,
+          vx: 0,
+          vy: 0,
+          r: l2R,
+          fontSize: l2FontSize,
+          parent: l1Node,
+          idealLen: 184 + (gIdx % 2) * 30
+        };
+        nodes.push(l2Node);
+        l2Nodes.push(l2Node);
+        nodeById[l2Node.id] = l2Node;
+        edges.push({ source: l1Node, target: l2Node, level: 2, cat: { ...cat, color: pal.fill } });
+
+        const itCount = grp.items.length;
+        const itSpread = Math.min(1.90, 0.38 * itCount + 0.30);
+
+        grp.items.forEach((it, itIdx) => {
+          const itFrac = itCount === 1 ? 0 : (itIdx / (itCount - 1)) - 0.5;
+          const itAngle = gAngle + itFrac * itSpread + (rng() - 0.5) * 0.14;
+          const fs = calcFontSize(it.flow);
+          const itDist = 76 + fs * 1.6 + (itIdx % 2) * 24 + (it.children ? it.children.length * 8 : 0);
+          const itId = it.id || `${cat.id}_g${gIdx}_i${itIdx}`;
+
+          const l3Node = {
+            id: itId,
+            level: 3,
+            label: it.label,
+            flow: it.flow,
+            extraDots: it.extraDots || 0,
+            catId: cat.id,
+            catLabel: cat.label,
+            groupLabel: grp.label,
+            color: pal.fill,
+            ink: pal.ink,
+            inkMid: pal.inkMid,
+            angleRad: itAngle,
+            x: l2x + Math.cos(itAngle) * itDist,
+            y: l2y + Math.sin(itAngle) * itDist,
+            vx: 0,
+            vy: 0,
+            r: 0,
+            fontSize: fs,
+            parent: l2Node,
+            idealLen: Math.max(66, Math.min(138, 62 + fs * 1.9 + (it.children ? it.children.length * 8 : 0)))
+          };
+          nodes.push(l3Node);
+          itemNodes.push(l3Node);
+          nodeById[l3Node.id] = l3Node;
+          edges.push({ source: l2Node, target: l3Node, level: 3, flow: it.flow, cat: { ...cat, color: pal.fill } });
+
+          const dCount = it.extraDots || 0;
+          for (let d = 0; d < dCount; d++) {
+            const da = itAngle + (rng() - 0.5) * 2.4;
+            const dd = 28 + rng() * 68;
+            dots.push({
+              id: `${itId}_dot_${d}`,
+              parent: l3Node,
+              catId: cat.id,
+              color: pal.fill,
+              r: 1.9 + rng() * 2.3,
+              x: l3Node.x + Math.cos(da) * dd,
+              y: l3Node.y + Math.sin(da) * dd,
+              angleOffset: da,
+              distOffset: dd
+            });
+          }
+
+          if (it.children && it.children.length > 0) {
+            const chCount = it.children.length;
+            const chSpread = Math.min(1.70, 0.44 * chCount + 0.26);
+            it.children.forEach((ch, chIdx) => {
+              const chFrac = chCount === 1 ? 0 : (chIdx / (chCount - 1)) - 0.5;
+              const chAngle = itAngle + chFrac * chSpread + (rng() - 0.5) * 0.16;
+              const chFs = calcFontSize(ch.flow);
+              const chDist = 58 + fs * 1.1 + chFs * 1.1 + (chIdx % 2) * 14;
+              const chId = ch.id || `${itId}_c${chIdx}`;
+
+              const l4Node = {
+                id: chId,
+                level: 4,
+                label: ch.label,
+                flow: ch.flow,
+                extraDots: ch.extraDots || 0,
+                catId: cat.id,
+                catLabel: cat.label,
+                groupLabel: `${grp.label} · ${it.label}`,
+                color: pal.fill,
+                ink: pal.ink,
+                inkMid: pal.inkMid,
+                angleRad: chAngle,
+                x: l3Node.x + Math.cos(chAngle) * chDist,
+                y: l3Node.y + Math.sin(chAngle) * chDist,
+                vx: 0,
+                vy: 0,
+                r: 0,
+                fontSize: chFs,
+                parent: l3Node,
+                idealLen: Math.max(54, Math.min(108, 48 + chFs * 1.8))
+              };
+              nodes.push(l4Node);
+              itemNodes.push(l4Node);
+              nodeById[l4Node.id] = l4Node;
+              edges.push({ source: l3Node, target: l4Node, level: 4, flow: ch.flow, cat: { ...cat, color: pal.fill } });
+
+              const cdCount = ch.extraDots || 0;
+              for (let d = 0; d < cdCount; d++) {
+                const da = chAngle + (rng() - 0.5) * 2.2;
+                const dd = 22 + rng() * 52;
+                dots.push({
+                  id: `${chId}_dot_${d}`,
+                  parent: l4Node,
+                  catId: cat.id,
+                  color: pal.fill,
+                  r: 1.7 + rng() * 2.0,
+                  x: l4Node.x + Math.cos(da) * dd,
+                  y: l4Node.y + Math.sin(da) * dd,
+                  angleOffset: da,
+                  distOffset: dd
+                });
+              }
+            });
+          }
+        });
+      });
+    });
+
+    // ================= SVG 初始化与预测量文字真实尺寸 =================
+    const svg = document.getElementById("topo");
+    const NS = "http://www.w3.org/2000/svg";
+    function el(tag, attrs = {}, parent = null) {
+      const node = document.createElementNS(NS, tag);
+      for (const [k, v] of Object.entries(attrs)) {
+        if (v !== undefined && v !== null) node.setAttribute(k, String(v));
+      }
+      if (parent) parent.appendChild(node);
+      return node;
+    }
+
+    const defs = el("defs", {}, svg);
+
+    // 冷峻瑞士精密建筑微网格 + 十字标尺
+    const swissGridPat = el("pattern", { id: "swissGrid", width: 48, height: 48, patternUnits: "userSpaceOnUse" }, defs);
+    el("path", {
+      d: "M 48 0 L 0 0 0 48",
+      fill: "none",
+      stroke: "rgba(255, 255, 255, 0.032)",
+      "stroke-width": "0.8"
+    }, swissGridPat);
+    el("line", { x1: 21, y1: 24, x2: 27, y2: 24, stroke: "rgba(255, 255, 255, 0.068)", "stroke-width": "0.7" }, swissGridPat);
+    el("line", { x1: 24, y1: 21, x2: 24, y2: 27, stroke: "rgba(255, 255, 255, 0.068)", "stroke-width": "0.7" }, swissGridPat);
+
+    // 图层顺序
+    const layerBg = el("g", { id: "layer-bg" }, svg);
+    const layerSectors = el("g", { id: "layer-sectors" }, svg);
+    const layerCross = el("g", { id: "layer-cross-links" }, svg);
+    const layerIntra = el("g", { id: "layer-intra-links" }, svg);
+    const layerTree = el("g", { id: "layer-tree-links" }, svg);
+    const layerDotLinks = el("g", { id: "layer-dot-links" }, svg);
+    const layerDots = el("g", { id: "layer-dots" }, svg);
+    const layerL2 = el("g", { id: "layer-l2" }, svg);
+    const layerL1 = el("g", { id: "layer-l1" }, svg);
+    const layerL0 = el("g", { id: "layer-l0" }, svg);
+    const layerLabels = el("g", { id: "layer-labels" }, svg);
+    const layerPoster = el("g", { id: "layer-poster" }, svg);
+
+    // 预创建全部文字 DOM 以获取真实 getBBox() 宽高用于力导引与精准排布
+    // L2 二级节点：先按分行测量圆内文字真实宽高，再锁定足够包住文字的圆半径
+    const l2TextEntries = [];
+    l2Nodes.forEach(n => {
+      const textEl = el("text", {
+        x: 0,
+        y: 0,
+        "text-anchor": "middle",
+        "dominant-baseline": "central",
+        fill: n.ink,
+        "font-size": n.fontSize.toFixed(1),
+        "font-weight": "800",
+        "letter-spacing": "0.01em",
+        class: "l2-inner-text",
+        "data-id": n.id,
+        "data-cat": n.catId
+      }, layerLabels);
+
+      const lineH = n.fontSize * 1.18;
+      const totalH = (n.lines.length - 1) * lineH;
+      n.lines.forEach((ln, idx) => {
+        const tspan = el("tspan", {
+          x: 0,
+          y: (-totalH / 2 + idx * lineH).toFixed(2)
+        }, textEl);
+        tspan.textContent = ln;
+      });
+
+      const bb = textEl.getBBox();
+      const halfDiag = Math.hypot(bb.width / 2, bb.height / 2);
+      const neededR = halfDiag + 7.5;
+      n.r = Number(Math.max(n.r, Math.min(44, neededR)).toFixed(1));
+      if (halfDiag + 4.5 > n.r) {
+        n.r = Number((halfDiag + 5.5).toFixed(1));
+      }
+      n.textBB = { x: bb.x, y: bb.y, w: bb.width, h: bb.height };
+      // 暂移出视图，稍后在 layerL2 正式渲染到对应圆内
+      textEl.remove();
+      l2TextEntries.push({ node: n });
+    });
+
+    const itemLabelEntries = [];
+    itemNodes.forEach(n => {
+      const isTop = n.flow >= 75;
+      const isMid = n.flow >= 48 && n.flow < 75;
+      const fill = isTop ? "#F0EFEA" : (n.flow >= 46 ? n.ink : n.inkMid);
+      const weight = isTop ? "800" : (n.flow >= 58 ? "700" : (n.flow >= 38 ? "500" : "450"));
+      const op = isTop ? 1 : (isMid ? (0.92 + ((n.flow - 48) / 27) * 0.08) : (0.82 + ((n.flow - 15) / 33) * 0.14));
+
+      const attrs = {
+        x: n.x,
+        y: n.y,
+        "text-anchor": "middle",
+        "dominant-baseline": "central",
+        fill,
+        "font-size": n.fontSize.toFixed(1),
+        "font-weight": weight,
+        opacity: op.toFixed(2),
+        "paint-order": "stroke",
+        stroke: "#101217",
+        "stroke-width": isTop ? "4.6px" : (isMid ? "3.4px" : "2.6px"),
+        "stroke-linejoin": "round",
+        class: "label-el",
+        "data-id": n.id,
+        "data-cat": n.catId
+      };
+
+      const textEl = el("text", attrs, layerLabels);
+      textEl.textContent = n.label;
+      const bb = textEl.getBBox();
+      n.w = bb.width;
+      n.h = bb.height;
+      itemLabelEntries.push({
+        node: n,
+        el: textEl,
+        w: bb.width,
+        h: bb.height,
+        dyOffset: bb.y - n.y,
+        isL2: false
+      });
+    });
+
+    // ================= 力导引物理布局（无限平面 360° 自由分散，彻底无边框约束） =================
+    const ITERS = 650;
+    for (let iter = 0; iter < ITERS; iter++) {
+      const alpha = 1 - iter / ITERS;
+      const damp = 0.80;
+
+      // 1. 树边弹簧拉力
+      for (let i = 0; i < edges.length; i++) {
+        const e = edges[i];
+        const s = e.source, t = e.target;
+        const dx = t.x - s.x, dy = t.y - s.y;
+        const dist = Math.hypot(dx, dy) || 0.01;
+        let ideal = t.idealLen || t.targetDist || 120;
+        let k = 0.055;
+        if (e.level === 1) {
+          ideal = t.targetDist;
+          k = 0.14;
+        } else if (e.level === 2) {
+          k = 0.072;
+        }
+        const force = (dist - ideal) * k;
+        const fx = (dx / dist) * force;
+        const fy = (dy / dist) * force;
+        if (!s.fixed) {
+          const sw = s.level === 1 ? 0.12 : (s.level === 2 ? 0.35 : 0.6);
+          s.vx += fx * sw;
+          s.vy += fy * sw;
+        }
+        if (!t.fixed) {
+          t.vx -= fx;
+          t.vy -= fy;
+        }
+      }
+
+      // 2. 节点间排斥力（L3+ 按真实文字包围盒椭圆支撑半径排斥）
+      for (let i = 0; i < nodes.length; i++) {
+        const a = nodes[i];
+        for (let j = i + 1; j < nodes.length; j++) {
+          const b = nodes[j];
+          const dx = b.x - a.x;
+          const dy = b.y - a.y;
+          const distSq = dx * dx + dy * dy;
+          if (distSq > 320 * 320) continue;
+          const dist = Math.sqrt(distSq) || 0.01;
+          const ux = dx / dist, uy = dy / dist;
+
+          function supportRadius(n) {
+            if (n.level === 0) return n.r + 34;
+            if (n.level === 1) return n.r + 28;
+            if (n.level === 2) return n.r + 30;
+            const hw = (n.w || 40) * 0.5 + (n.flow >= 75 ? 16 : 9);
+            const hh = (n.h || 16) * 0.5 + (n.flow >= 75 ? 12 : 7);
+            return Math.hypot(ux * hw, uy * hh);
+          }
+
+          const sameCat = a.catId === b.catId;
+          const minDist = supportRadius(a) + supportRadius(b) + (sameCat ? 8 : 18);
+
+          if (dist < minDist) {
+            const push = (minDist - dist) * 0.28;
+            const fx = ux * push;
+            const fy = uy * push;
+            if (!a.fixed) {
+              const wA = a.level === 1 ? 0.15 : (a.level === 2 ? 0.45 : 1.0);
+              a.vx -= fx * wA;
+              a.vy -= fy * wA;
+            }
+            if (!b.fixed) {
+              const wB = b.level === 1 ? 0.15 : (b.level === 2 ? 0.45 : 1.0);
+              b.vx += fx * wB;
+              b.vy += fy * wB;
+            }
+          }
+        }
+      }
+
+      // 3. 象限引导 + 填缝向心引力（彻底移除画布矩形边框推回与横向拉伸偏置，各向同性 360° 自由舒展）
+      for (let i = 0; i < nodes.length; i++) {
+        const n = nodes[i];
+        if (n.fixed) continue;
+
+        if (n.level === 1) {
+          const dx = n.x - CX, dy = n.y - CY;
+          const d = Math.hypot(dx, dy) || 1;
+          const clampedD = Math.max(245, Math.min(295, n.targetDist));
+          n.vx += ((CX + (dx / d) * clampedD) - n.x) * 0.15;
+          n.vy += ((CY + (dy / d) * clampedD) - n.y) * 0.15;
+          const anchorX = CX + Math.cos(n.angleRad) * clampedD;
+          const anchorY = CY + Math.sin(n.angleRad) * clampedD;
+          n.vx += (anchorX - n.x) * 0.09;
+          n.vy += (anchorY - n.y) * 0.09;
+        } else if (n.level === 2) {
+          const p = n.parent;
+          const idealX = p.x + Math.cos(n.angleRad) * n.idealLen;
+          const idealY = p.y + Math.sin(n.angleRad) * n.idealLen;
+          n.vx += (idealX - n.x) * 0.038;
+          n.vy += (idealY - n.y) * 0.038;
+        } else {
+          const dxC = CX - n.x;
+          const dyC = CY - n.y;
+          const distC = Math.hypot(dxC, dyC) || 1;
+          if (n.flow < 68 && distC > 190) {
+            const pull = (0.015 + (68 - n.flow) * 0.0005) * (0.4 + 0.6 * alpha);
+            n.vx += (dxC / distC) * pull * distC * 0.04;
+            n.vy += (dyC / distC) * pull * distC * 0.04;
+          }
+          if (n.flow >= 78 && distC < 440) {
+            n.vx -= (dxC / distC) * 1.0;
+            n.vy -= (dyC / distC) * 1.0;
+          }
+        }
+
+        n.vx *= damp;
+        n.vy *= damp;
+        const maxV = 18;
+        const spd = Math.hypot(n.vx, n.vy);
+        if (spd > maxV) {
+          n.vx = (n.vx / spd) * maxV;
+          n.vy = (n.vy / spd) * maxV;
+        }
+        n.x += n.vx;
+        n.y += n.vy;
+      }
+    }
+
+    // 实体圆球 (L0 / L1 / L2) 互不重叠松弛校验
+    const solidCircles = [l0Node, ...l1Nodes, ...l2Nodes];
+    for (let pass = 0; pass < 24; pass++) {
+      for (let i = 0; i < solidCircles.length; i++) {
+        for (let j = i + 1; j < solidCircles.length; j++) {
+          const a = solidCircles[i], b = solidCircles[j];
+          const dx = b.x - a.x, dy = b.y - a.y;
+          const dist = Math.hypot(dx, dy) || 0.01;
+          const minD = a.r + b.r + 14;
+          if (dist < minD) {
+            const overlap = minD - dist;
+            const ux = dx / dist, uy = dy / dist;
+            if (a.fixed) {
+              b.x += ux * overlap;
+              b.y += uy * overlap;
+            } else if (b.fixed) {
+              a.x -= ux * overlap;
+              a.y -= uy * overlap;
+            } else {
+              const wa = a.level === 1 ? 0.25 : 0.5;
+              const wb = b.level === 1 ? 0.25 : 0.5;
+              const tot = wa + wb;
+              a.x -= ux * overlap * (wa / tot);
+              a.y -= uy * overlap * (wa / tot);
+              b.x += ux * overlap * (wb / tot);
+              b.y += uy * overlap * (wb / tot);
+            }
+          }
+        }
+      }
+    }
+
+    // ================= 碰撞检测与真实 DOM getBBox() 零重叠放置 =================
+    function rectIntersectsRect(a, b, pad = 2) {
+      return !(
+        a.x + a.w + pad <= b.x ||
+        b.x + b.w + pad <= a.x ||
+        a.y + a.h + pad <= b.y ||
+        b.y + b.h + pad <= a.y
+      );
+    }
+
+    function circleIntersectsRect(cx, cy, r, rect, pad = 2) {
+      const closestX = Math.max(rect.x, Math.min(cx, rect.x + rect.w));
+      const closestY = Math.max(rect.y, Math.min(cy, rect.y + rect.h));
+      const dx = cx - closestX;
+      const dy = cy - closestY;
+      return dx * dx + dy * dy < (r + pad) * (r + pad);
+    }
+
+    // 仅 L0 / L1 / L2 有圆形实体（L3+ 彻底取消圆点）
+    const obstacleCircles = [
+      { cx: l0Node.x, cy: l0Node.y, r: l0Node.r + 12, rawR: l0Node.r, id: l0Node.id, level: 0 },
+      ...l1Nodes.map(n => ({ cx: n.x, cy: n.y, r: n.r + 9, rawR: n.r, id: n.id, level: 1 })),
+      ...l2Nodes.map(n => ({ cx: n.x, cy: n.y, r: n.r + 6, rawR: n.r, id: n.id, level: 2 }))
+    ];
+
+    const placedLabelRects = [];
+
+    function canPlaceRect(rect, selfId) {
+      for (let i = 0; i < placedLabelRects.length; i++) {
+        if (rectIntersectsRect(rect, placedLabelRects[i], 3.2)) return false;
+      }
+      for (let i = 0; i < obstacleCircles.length; i++) {
+        const c = obstacleCircles[i];
+        if (c.id === selfId) continue;
+        if (circleIntersectsRect(c.cx, c.cy, c.r, rect, 3.0)) return false;
+      }
+      return true;
+    }
+
+    // 放置 169 个 L3/L4 纯文字节点：以自身坐标为中心就近寻找零碰撞位置，并回写真实包围盒
+    function placeItemEntry(entry) {
+      const n = entry.node;
+      const w = entry.w;
+      const h = entry.h;
+      const outA = Math.atan2(n.y - n.parent.y, n.x - n.parent.x);
+
+      function testCenter(cx, cy) {
+        const rect = { x: cx - w / 2, y: cy - h / 2, w, h };
+        return canPlaceRect(rect, n.id) ? rect : null;
+      }
+
+      let chosenCx = n.x, chosenCy = n.y;
+      let found = testCenter(n.x, n.y);
+
+      if (!found) {
+        for (let r = 8; r <= 540 && !found; r += 8) {
+          const steps = r < 60 ? 16 : (r < 160 ? 28 : 36);
+          for (let k = 0; k < steps; k++) {
+            const ang = outA + (k / steps) * Math.PI * 2;
+            const cx = n.x + Math.cos(ang) * r;
+            const cy = n.y + Math.sin(ang) * r;
+            const rect = testCenter(cx, cy);
+            if (rect) {
+              chosenCx = cx;
+              chosenCy = cy;
+              found = rect;
+              break;
+            }
+          }
+        }
+      }
+
+      entry.el.setAttribute("text-anchor", "middle");
+      entry.el.setAttribute("x", chosenCx.toFixed(1));
+      entry.el.setAttribute("y", chosenCy.toFixed(1));
+      const realBB = entry.el.getBBox();
+      // 垂直微调使包围盒严格以 (chosenCx, chosenCy) 为中心
+      const actualCy = realBB.y + realBB.height / 2;
+      if (Math.abs(actualCy - chosenCy) > 0.3) {
+        entry.el.setAttribute("y", (chosenCy + (chosenCy - actualCy)).toFixed(1));
+      }
+      const finalBB = entry.el.getBBox();
+      n.box = {
+        x: finalBB.x,
+        y: finalBB.y,
+        w: finalBB.width,
+        h: finalBB.height,
+        cx: finalBB.x + finalBB.width / 2,
+        cy: finalBB.y + finalBB.height / 2
+      };
+      n.x = n.box.cx;
+      n.y = n.box.cy;
+      placedLabelRects.push({ x: finalBB.x, y: finalBB.y, w: finalBB.width, h: finalBB.height, id: n.id, el: entry.el });
+    }
+
+    itemLabelEntries.sort((a, b) => b.node.flow - a.node.flow);
+    itemLabelEntries.forEach(placeItemEntry);
+
+    // 为高频核心词 (flow >= 75) 添加极细专色底线点睛
+    itemLabelEntries.forEach(entry => {
+      const n = entry.node;
+      if (n.flow >= 75 && n.box) {
+        el("line", {
+          x1: (n.box.x + 1).toFixed(1),
+          y1: (n.box.y + n.box.h + 1.5).toFixed(1),
+          x2: (n.box.x + n.box.w - 1).toFixed(1),
+          y2: (n.box.y + n.box.h + 1.5).toFixed(1),
+          stroke: n.color,
+          "stroke-width": "1.6",
+          opacity: "0.85",
+          class: "label-el",
+          "data-id": n.id,
+          "data-cat": n.catId
+        }, layerLabels);
+      }
+    });
+
+    const allLabelEntries = [...itemLabelEntries];
+
+    // ================= 射线与文字包围盒外扩边界交点计算 =================
+    function getEdgePoint(node, targetX, targetY, pad = 5) {
+      const dx = targetX - node.x;
+      const dy = targetY - node.y;
+      const len = Math.hypot(dx, dy);
+      if (len < 1e-3) return { x: node.x, y: node.y };
+
+      if (node.level <= 2) {
+        const edgeR = node.level === 0 ? node.r + 3 : (node.level === 1 ? node.r + 2.5 : node.r + 2);
+        return {
+          x: node.x + (dx / len) * edgeR,
+          y: node.y + (dy / len) * edgeR
+        };
+      }
+
+      if (node.box) {
+        const hw = node.box.w / 2 + pad;
+        const hh = node.box.h / 2 + pad;
+        const scale = Math.max(Math.abs(dx) / hw, Math.abs(dy) / hh);
+        if (scale <= 1e-6) return { x: node.x, y: node.y };
+        const t = Math.min(1, 1 / scale);
+        return {
+          x: node.x + dx * t,
+          y: node.y + dy * t
+        };
+      }
+
+      return { x: node.x, y: node.y };
+    }
+
+    // ================= 放置 252 颗长尾星尘（避开文字与 L0/L1/L2 圆球） =================
+    dots.forEach((d, idx) => {
+      const p = d.parent;
+      const a = d.angleOffset + idx * 0.17;
+      d.x = p.x + Math.cos(a) * d.distOffset;
+      d.y = p.y + Math.sin(a) * d.distOffset;
+
+      for (let tries = 0; tries < 22; tries++) {
+        let hit = false;
+        for (let i = 0; i < obstacleCircles.length; i++) {
+          const c = obstacleCircles[i];
+          const dx = d.x - c.cx, dy = d.y - c.cy;
+          const dist = Math.hypot(dx, dy) || 0.1;
+          if (dist < c.r + d.r + 4) {
+            d.x = c.cx + (dx / dist) * (c.r + d.r + 6);
+            d.y = c.cy + (dy / dist) * (c.r + d.r + 6);
+            hit = true;
+          }
+        }
+        for (let i = 0; i < placedLabelRects.length; i++) {
+          const r = placedLabelRects[i];
+          if (circleIntersectsRect(d.x, d.y, d.r, r, 3.5)) {
+            const rcx = r.x + r.w / 2, rcy = r.y + r.h / 2;
+            const dx = d.x - rcx || (rng() - 0.5);
+            const dy = d.y - rcy || (rng() - 0.5);
+            const dist = Math.hypot(dx, dy) || 1;
+            d.x += (dx / dist) * 16;
+            d.y += (dy / dist) * 16;
+            hit = true;
+          }
+        }
+        if (!hit) break;
+      }
+
+      const startPt = getEdgePoint(d.parent, d.x, d.y, 4.5);
+      el("line", {
+        x1: startPt.x.toFixed(1), y1: startPt.y.toFixed(1),
+        x2: d.x.toFixed(1), y2: d.y.toFixed(1),
+        stroke: d.color,
+        "stroke-width": "0.6",
+        opacity: "0.20",
+        class: "dot-el",
+        "data-cat": d.catId
+      }, layerDotLinks);
+
+      el("circle", {
+        cx: d.x.toFixed(1), cy: d.y.toFixed(1), r: d.r.toFixed(2),
+        fill: d.color,
+        opacity: (0.42 + rng() * 0.28).toFixed(2),
+        class: "dot-el",
+        "data-cat": d.catId
+      }, layerDots);
+    });
+
+    // ================= 渲染 L0 / L1 / L2 实体圆球 =================
+    // L2 中号深色瑞士极简圆（#171A21 深炭灰实心填充 + 1.8px 专色利落细环 + 柔和浅区色锐利文字）
+    l2Nodes.forEach(n => {
+      const g = el("g", { class: "node-group", "data-id": n.id, "data-cat": n.catId }, layerL2);
+      el("circle", { cx: n.x, cy: n.y, r: n.r + 3.2, fill: "#101217" }, g);
+      el("circle", {
+        cx: n.x, cy: n.y, r: n.r,
+        fill: n.tint,
+        stroke: n.color,
+        "stroke-width": "2.0"
+      }, g);
+
+      const textEl = el("text", {
+        x: n.x.toFixed(1),
+        y: n.y.toFixed(1),
+        "text-anchor": "middle",
+        "dominant-baseline": "central",
+        fill: "#F4F2ED",
+        "font-size": n.fontSize.toFixed(1),
+        "font-weight": "800",
+        "letter-spacing": "0.01em"
+      }, g);
+
+      const lineH = n.fontSize * 1.18;
+      const totalH = (n.lines.length - 1) * lineH;
+      n.lines.forEach((ln, idx) => {
+        const tspan = el("tspan", {
+          x: n.x.toFixed(1),
+          y: (n.y - totalH / 2 + idx * lineH).toFixed(2)
+        }, textEl);
+        tspan.textContent = ln;
+      });
+      n.innerTextEl = textEl;
+    });
+
+    // 通用圆内文字安全校验与自适应缩放工具函数
+    function getTextCornerMaxDist(textEl, cx, cy) {
+      const bb = textEl.getBBox();
+      const corners = [
+        [bb.x, bb.y],
+        [bb.x + bb.width, bb.y],
+        [bb.x, bb.y + bb.height],
+        [bb.x + bb.width, bb.y + bb.height]
+      ];
+      return {
+        maxDist: Math.max(...corners.map(([x, y]) => Math.hypot(x - cx, y - cy))),
+        width: bb.width,
+        height: bb.height
+      };
+    }
+
+    function fitTextInsideCircle(textEl, cx, cy, safeR, initFs, minFs = 7.2, maxWidth = Infinity) {
+      let fs = initFs;
+      textEl.setAttribute("font-size", fs.toFixed(2));
+      let metrics = getTextCornerMaxDist(textEl, cx, cy);
+      let guard = 0;
+      while ((metrics.maxDist > safeR || metrics.width > maxWidth) && fs > minFs && guard < 40) {
+        fs = Math.max(minFs, fs - 0.5);
+        textEl.setAttribute("font-size", fs.toFixed(2));
+        if (fs < initFs * 0.85) {
+          const curLs = parseFloat(textEl.getAttribute("letter-spacing")) || 0;
+          if (curLs > 0.02) {
+            textEl.setAttribute("letter-spacing", `${Math.max(0.01, curLs * 0.85).toFixed(3)}em`);
+          }
+        }
+        metrics = getTextCornerMaxDist(textEl, cx, cy);
+        guard++;
+      }
+      return fs;
+    }
+
+    function splitL1Title(label) {
+      const s = String(label || "").trim();
+      if (s.length <= 3) return [s];
+      if (s.length === 4) return [s.slice(0, 2), s.slice(2)];
+      if (s.includes(" ")) {
+        const words = s.split(/\s+/);
+        if (words.length >= 2) {
+          const mid = Math.ceil(words.length / 2);
+          return [words.slice(0, mid).join(" "), words.slice(mid).join(" ")];
+        }
+      }
+      const mid = Math.ceil(s.length / 2);
+      return [s.slice(0, mid), s.slice(mid)];
+    }
+
+    function splitL1Stat(stat) {
+      const s = String(stat || "").trim();
+      if (!s) return [];
+      if (s.includes("·")) {
+        const parts = s.split("·").map(p => p.trim()).filter(Boolean);
+        if (parts.length === 2) return parts;
+        if (parts.length === 4) return [`${parts[0]} · ${parts[1]}`, `${parts[2]} · ${parts[3]}`];
+        if (parts.length > 2) {
+          const mid = Math.ceil(parts.length / 2);
+          return [parts.slice(0, mid).join(" · "), parts.slice(mid).join(" · ")];
+        }
+      }
+      if (s.length >= 6) {
+        if (s.includes(" ")) {
+          const words = s.split(/\s+/);
+          if (words.length >= 2) {
+            const mid = Math.ceil(words.length / 2);
+            return [words.slice(0, mid).join(" "), words.slice(mid).join(" ")];
+          }
+        }
+        const mid = Math.floor(s.length / 2);
+        return [s.slice(0, mid), s.slice(mid)];
+      }
+      return [s];
+    }
+
+    // L1 六大类母球（哑光专色圆 + 精密外环 + 高对比文字）
+    l1Nodes.forEach((n, catIdx) => {
+      const isDarkText = n.l1Text === "#101217";
+      const g = el("g", { class: "node-group", "data-id": n.id, "data-cat": n.catId }, layerL1);
+      el("circle", { cx: n.x, cy: n.y, r: n.r + 12, fill: n.color, opacity: "0.06" }, g);
+      el("circle", {
+        cx: n.x, cy: n.y, r: n.r + 5.5,
+        fill: "none",
+        stroke: n.color,
+        "stroke-width": "1.0",
+        opacity: "0.48"
+      }, g);
+      el("circle", {
+        cx: n.x, cy: n.y, r: n.r,
+        fill: n.color,
+        stroke: "#101217",
+        "stroke-width": "2.5"
+      }, g);
+
+      const tNorm = Math.max(0, Math.min(1, (n.r - 66) / 16));
+      const numFs = 9.0 + tNorm * 1.0;
+      const titleLines = splitL1Title(n.label);
+      const isShortTitle = titleLines.length === 1 && n.label.length <= 2;
+      const titleFs = isShortTitle ? (26.0 + tNorm * 5.0) : (14.5 + tNorm * 2.5);
+      const titleLineH = titleFs * 1.12;
+      const titleBlockH = titleFs + (titleLines.length - 1) * titleLineH;
+      const heroFs = 22.5 + tNorm * 4.5;
+      const unitFs = 9.2 + tNorm * 1.2;
+      const divW = 28 + tNorm * 6.0;
+
+      const gapNumToTitle = (isShortTitle ? 5.2 : 3.2) + tNorm * 1.0;
+      const gapTitleToDiv = (isShortTitle ? 7.2 : 4.8) + tNorm * 1.2;
+      const gapDivToHero = (isShortTitle ? 6.2 : 4.8) + tNorm * 1.0;
+      const gapHeroToUnit = 2.8 + tNorm * 0.6;
+
+      const totalH =
+        numFs +
+        gapNumToTitle +
+        titleBlockH +
+        gapTitleToDiv +
+        1 +
+        gapDivToHero +
+        heroFs +
+        (n.heroUnit ? (gapHeroToUnit + unitFs) : 0);
+
+      let cursorY = n.y - totalH / 2;
+      const innerEls = [];
+
+      // 1. 顶部序号眉标 (01 ~ 06)
+      const numCy = cursorY + numFs / 2;
+      const numEl = el("text", {
+        x: n.x.toFixed(1),
+        y: numCy.toFixed(2),
+        "text-anchor": "middle",
+        "dominant-baseline": "central",
+        fill: isDarkText ? "rgba(16,18,23,0.72)" : "rgba(247,246,242,0.78)",
+        "font-size": numFs.toFixed(2),
+        "font-weight": "700",
+        "letter-spacing": "0.18em"
+      }, g);
+      numEl.textContent = String(catIdx + 1).padStart(2, "0");
+      innerEls.push({ el: numEl, fs: numFs });
+      cursorY += numFs + gapNumToTitle;
+
+      // 2. 2×2 大标题
+      const titleFirstCy = cursorY + titleFs / 2;
+      const tEl = el("text", {
+        x: n.x.toFixed(1),
+        y: titleFirstCy.toFixed(2),
+        "text-anchor": "middle",
+        "dominant-baseline": "central",
+        fill: isDarkText ? "rgba(16,18,23,0.95)" : "rgba(247,246,242,0.96)",
+        "font-size": titleFs.toFixed(2),
+        "font-weight": "800",
+        "letter-spacing": "0.08em"
+      }, g);
+      titleLines.forEach((ln, idx) => {
+        const tspan = el("tspan", {
+          x: n.x.toFixed(1),
+          y: (titleFirstCy + idx * titleLineH).toFixed(2)
+        }, tEl);
+        tspan.textContent = ln;
+      });
+      innerEls.push({ el: tEl, fs: titleFs });
+      cursorY += titleBlockH + gapTitleToDiv;
+
+      // 3. 极细分隔线
+      const divY = cursorY + 0.5;
+      el("line", {
+        x1: (n.x - divW / 2).toFixed(1),
+        y1: divY.toFixed(2),
+        x2: (n.x + divW / 2).toFixed(1),
+        y2: divY.toFixed(2),
+        stroke: isDarkText ? "rgba(16,18,23,0.32)" : "rgba(247,246,242,0.42)",
+        "stroke-width": "1",
+        "stroke-linecap": "butt"
+      }, g);
+      cursorY += 1 + gapDivToHero;
+
+      // 4. 放大加粗的核心统计数字（视觉锚点）
+      const heroCy = cursorY + heroFs / 2;
+      const heroEl = el("text", {
+        x: n.x.toFixed(1),
+        y: heroCy.toFixed(2),
+        "text-anchor": "middle",
+        "dominant-baseline": "central",
+        fill: n.l1Text,
+        "font-size": heroFs.toFixed(2),
+        "font-weight": "900",
+        "letter-spacing": "-0.02em"
+      }, g);
+      heroEl.textContent = n.heroNum || "";
+      innerEls.push({ el: heroEl, fs: heroFs });
+      cursorY += heroFs;
+
+      // 5. 小号单位
+      if (n.heroUnit) {
+        cursorY += gapHeroToUnit;
+        const unitCy = cursorY + unitFs / 2;
+        const uEl = el("text", {
+          x: n.x.toFixed(1),
+          y: unitCy.toFixed(2),
+          "text-anchor": "middle",
+          "dominant-baseline": "central",
+          fill: isDarkText ? "rgba(16,18,23,0.85)" : "rgba(247,246,242,0.88)",
+          "font-size": unitFs.toFixed(2),
+          "font-weight": "600",
+          "letter-spacing": "0.03em"
+        }, g);
+        uEl.textContent = n.heroUnit;
+        innerEls.push({ el: uEl, fs: unitFs });
+      }
+
+      // 真实 getBBox() 弦长安全约束校验与微调 (dist <= n.r - 7)
+      const safeR = n.r - 7;
+      innerEls.forEach(item => {
+        fitTextInsideCircle(item.el, n.x, n.y, safeR, item.fs, 7.2);
+      });
+      n.innerTextEls = innerEls.map(item => item.el);
+    });
+
+    // L0 中心核心大球（温润瑞士象牙白实心圆 + 精密外圆刻度线 + 瑞士朱砂红四向基准点 + 深炭黑「小柚」）
+    {
+      const g = el("g", { class: "node-group", "data-id": "root" }, layerL0);
+      el("circle", { cx: CX, cy: CY, r: l0Node.r + 24, fill: "#F2F0EB", opacity: "0.03" }, g);
+      el("circle", {
+        cx: CX, cy: CY, r: l0Node.r + 16,
+        fill: "none",
+        stroke: "rgba(242, 240, 235, 0.22)",
+        "stroke-width": "0.8"
+      }, g);
+
+      // 精密外圆刻度线（每 5° 一刻度，每 30° 主刻度，90° 四向瑞士朱砂红点缀）
+      for (let deg = 0; deg < 360; deg += 5) {
+        const rad = (deg * Math.PI) / 180;
+        const isCardinal = deg % 90 === 0;
+        const isMajor = deg % 30 === 0;
+        const r1 = l0Node.r + 9;
+        const r2 = l0Node.r + (isCardinal ? 18 : (isMajor ? 16 : 12.5));
+        el("line", {
+          x1: (CX + Math.cos(rad) * r1).toFixed(2),
+          y1: (CY + Math.sin(rad) * r1).toFixed(2),
+          x2: (CX + Math.cos(rad) * r2).toFixed(2),
+          y2: (CY + Math.sin(rad) * r2).toFixed(2),
+          stroke: isCardinal ? "#BD4B3E" : (isMajor ? "#E2E0DA" : "#6B7280"),
+          "stroke-width": isCardinal ? "1.8" : (isMajor ? "1.3" : "0.8"),
+          opacity: isCardinal ? "0.95" : (isMajor ? "0.72" : "0.40")
+        }, g);
+      }
+
+      el("circle", {
+        cx: CX, cy: CY, r: l0Node.r,
+        fill: "#F2F0EB",
+        stroke: "#101217",
+        "stroke-width": "3"
+      }, g);
+      el("circle", {
+        cx: CX, cy: CY, r: l0Node.r - 7,
+        fill: "none",
+        stroke: "rgba(16, 18, 23, 0.14)",
+        "stroke-width": "0.8"
+      }, g);
+
+      const nameText = DATA.center.product || DATA.center.name || "Hermes";
+      const nameFs = 44;
+      const nameEl = el("text", {
+        x: CX,
+        y: CY,
+        "text-anchor": "middle",
+        "dominant-baseline": "central",
+        fill: "#101217",
+        "font-size": nameFs,
+        "font-weight": "900",
+        "letter-spacing": "0.02em"
+      }, g);
+      nameEl.textContent = nameText;
+
+      const l0SafeR = l0Node.r - 10;
+      fitTextInsideCircle(nameEl, CX, CY, l0SafeR, nameFs, 12, l0Node.r * 1.56);
+      l0Node.innerTextEls = [nameEl];
+    }
+
+    // ================= 渲染精准连接到文字边缘的树骨与网脉 =================
+    // 跨区丝绸束线 (10 条)
+    const crossLinkEls = [];
+    DATA.crossLinks.forEach(([idA, idB], idx) => {
+      const a = nodeById[idA];
+      const b = nodeById[idB];
+      if (!a || !b) return;
+
+      let mx = (a.x + b.x) / 2;
+      let my = (a.y + b.y) / 2;
+      let ctrlX = mx * 0.78 + CX * 0.22;
+      let ctrlY = my * 0.78 + CY * 0.22;
+      const dToCenter = Math.hypot(ctrlX - CX, ctrlY - CY);
+      if (dToCenter < 150) {
+        const vx = b.x - a.x, vy = b.y - a.y;
+        const len = Math.hypot(vx, vy) || 1;
+        const nx = -vy / len, ny = vx / len;
+        const side = ((mx - CX) * nx + (my - CY) * ny) >= 0 ? 1 : -1;
+        ctrlX = mx + nx * side * 165;
+        ctrlY = my + ny * side * 165;
+      }
+
+      const p1 = getEdgePoint(a, ctrlX, ctrlY, 5);
+      const p2 = getEdgePoint(b, ctrlX, ctrlY, 5);
+
+      const gradId = `crossGrad_${idx}`;
+      const lg = el("linearGradient", {
+        id: gradId,
+        gradientUnits: "userSpaceOnUse",
+        x1: p1.x, y1: p1.y, x2: p2.x, y2: p2.y
+      }, defs);
+      el("stop", { offset: "0%", "stop-color": a.color }, lg);
+      el("stop", { offset: "100%", "stop-color": b.color }, lg);
+
+      const path = el("path", {
+        d: `M ${p1.x.toFixed(1)} ${p1.y.toFixed(1)} Q ${ctrlX.toFixed(1)} ${ctrlY.toFixed(1)} ${p2.x.toFixed(1)} ${p2.y.toFixed(1)}`,
+        fill: "none",
+        stroke: `url(#${gradId})`,
+        "stroke-width": "1.6",
+        "stroke-dasharray": "5 5",
+        opacity: "0.38",
+        class: "link-el",
+        "data-nodes": `${a.id},${b.id}`
+      }, layerCross);
+      crossLinkEls.push({ el: path, a, b });
+    });
+
+    // 同区网脉
+    const intraLinkEls = [];
+    (DATA.intraLinks || []).forEach(([idA, idB]) => {
+      const a = nodeById[idA];
+      const b = nodeById[idB];
+      if (!a || !b) return;
+      const mx = (a.x + b.x) / 2;
+      const my = (a.y + b.y) / 2;
+      const vx = b.x - a.x, vy = b.y - a.y;
+      const len = Math.hypot(vx, vy) || 1;
+      const ctrlX = mx + (-vy / len) * Math.min(55, len * 0.24);
+      const ctrlY = my + (vx / len) * Math.min(55, len * 0.24);
+
+      const p1 = getEdgePoint(a, ctrlX, ctrlY, 5);
+      const p2 = getEdgePoint(b, ctrlX, ctrlY, 5);
+
+      const path = el("path", {
+        d: `M ${p1.x.toFixed(1)} ${p1.y.toFixed(1)} Q ${ctrlX.toFixed(1)} ${ctrlY.toFixed(1)} ${p2.x.toFixed(1)} ${p2.y.toFixed(1)}`,
+        fill: "none",
+        stroke: a.color,
+        "stroke-width": "1.6",
+        "stroke-dasharray": "4 4",
+        opacity: "0.50",
+        class: "link-el",
+        "data-nodes": `${a.id},${b.id}`
+      }, layerIntra);
+      intraLinkEls.push({ el: path, a, b });
+    });
+
+    // 树状主干与分支连线（直接连接到文字包围盒外扩 5px 处）
+    const treeLinkEls = [];
+    edges.forEach(e => {
+      const s = e.source, t = e.target;
+      if (e.level === 1) {
+        const dx = t.x - s.x, dy = t.y - s.y;
+        const len = Math.hypot(dx, dy) || 1;
+        const nx = -dy / len, ny = dx / len;
+        const mx = (s.x + t.x) / 2 + nx * 16;
+        const my = (s.y + t.y) / 2 + ny * 16;
+        const p1 = getEdgePoint(s, mx, my, 4);
+        const p2 = getEdgePoint(t, mx, my, 4);
+        const p = el("path", {
+          d: `M ${p1.x.toFixed(1)} ${p1.y.toFixed(1)} Q ${mx.toFixed(1)} ${my.toFixed(1)} ${p2.x.toFixed(1)} ${p2.y.toFixed(1)}`,
+          fill: "none",
+          stroke: e.cat.color,
+          "stroke-width": "4.2",
+          "stroke-linecap": "round",
+          opacity: "0.54",
+          class: "link-el",
+          "data-nodes": `${s.id},${t.id}`
+        }, layerTree);
+        treeLinkEls.push({ el: p, s, t });
+      } else {
+        const dx = t.x - s.x, dy = t.y - s.y;
+        const len = Math.hypot(dx, dy) || 1;
+        const nx = -dy / len, ny = dx / len;
+        const bend = Math.min(18, len * 0.14) * ((e.level % 2 === 0) ? 1 : -1);
+        const ctrlX = (s.x + t.x) / 2 + nx * bend;
+        const ctrlY = (s.y + t.y) / 2 + ny * bend;
+
+        const p1 = getEdgePoint(s, ctrlX, ctrlY, 5);
+        const p2 = getEdgePoint(t, ctrlX, ctrlY, 5);
+
+        let sw, op;
+        if (e.level === 2) {
+          sw = 2.6;
+          op = 0.52;
+        } else {
+          const ft = flowT(e.flow || 30);
+          sw = 0.7 + ft * (3.2 - 0.7);
+          op = 0.28 + ft * (0.68 - 0.28);
+        }
+
+        const p = el("path", {
+          d: `M ${p1.x.toFixed(1)} ${p1.y.toFixed(1)} Q ${ctrlX.toFixed(1)} ${ctrlY.toFixed(1)} ${p2.x.toFixed(1)} ${p2.y.toFixed(1)}`,
+          fill: "none",
+          stroke: e.cat.color,
+          "stroke-width": sw.toFixed(2),
+          "stroke-linecap": "round",
+          opacity: op.toFixed(2),
+          class: "link-el",
+          "data-nodes": `${s.id},${t.id}`
+        }, layerTree);
+        treeLinkEls.push({ el: p, s, t });
+      }
+    });
+
+    // ================= 最后一步：按自然散开比例动态选择最贴近标准比例并紧裁 =================
+    let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
+    function expandBounds(x1, y1, x2, y2) {
+      if (x1 < minX) minX = x1;
+      if (y1 < minY) minY = y1;
+      if (x2 > maxX) maxX = x2;
+      if (y2 > maxY) maxY = y2;
+    }
+    expandBounds(l0Node.x - l0Node.r - 20, l0Node.y - l0Node.r - 20, l0Node.x + l0Node.r + 20, l0Node.y + l0Node.r + 20);
+    l1Nodes.forEach(n => expandBounds(n.x - n.r - 12, n.y - n.r - 12, n.x + n.r + 12, n.y + n.r + 12));
+    l2Nodes.forEach(n => expandBounds(n.x - n.r - 5, n.y - n.r - 5, n.x + n.r + 5, n.y + n.r + 5));
+    placedLabelRects.forEach(r => expandBounds(r.x, r.y, r.x + r.w, r.y + r.h));
+    dots.forEach(d => expandBounds(d.x - d.r, d.y - d.r, d.x + d.r, d.y + d.r));
+
+    const rawW = maxX - minX;
+    const rawH = maxY - minY;
+    const pad = Math.max(rawW, rawH) * 0.028;
+
+    const prof = DATA.profile || {
+      name: DATA.center.name || "小柚",
+      ageText: "121 天",
+      tags: ["赛博包工头", "模型海王", "生活大管家", "中转站大户", "智能家居控"]
+    };
+    const tagList = (prof.tags || []).slice(0, 5);
+
+    function rectToRectDist(a, b) {
+      const dx = Math.max(0, b.x - (a.x + a.w), a.x - (b.x + b.w));
+      const dy = Math.max(0, b.y - (a.y + a.h), a.y - (b.y + b.h));
+      return Math.hypot(dx, dy);
+    }
+    function circleToRectDist(cx, cy, r, a) {
+      const closestX = Math.max(a.x, Math.min(cx, a.x + a.w));
+      const closestY = Math.max(a.y, Math.min(cy, a.y + a.h));
+      return Math.max(0, Math.hypot(cx - closestX, cy - closestY) - r);
+    }
+    function calcMinGapToGraph(cardRect) {
+      let minD = Infinity;
+      placedLabelRects.forEach(r => { const d = rectToRectDist(cardRect, r); if (d < minD) minD = d; });
+      obstacleCircles.forEach(c => { const d = circleToRectDist(c.cx, c.cy, c.rawR, cardRect); if (d < minD) minD = d; });
+      dots.forEach(dt => { const d = circleToRectDist(dt.x, dt.y, dt.r, cardRect); if (d < minD) minD = d; });
+      return minD;
+    }
+
+    const CANDIDATE_RATIOS = [
+      { label: "1:1", val: 1 / 1 },
+      { label: "5:4", val: 5 / 4 },
+      { label: "6:5", val: 6 / 5 },
+      { label: "4:3", val: 4 / 3 },
+      { label: "4:5", val: 4 / 5 },
+      { label: "5:6", val: 5 / 6 }
+    ];
+    function fitBoxToAspect(x1, y1, x2, y2) {
+      let fbx = x1, fby = y1, fbw = x2 - x1, fbh = y2 - y1;
+      const rAsp = fbw / fbh;
+      let bAsp = CANDIDATE_RATIOS[0], bDiff = Infinity;
+      CANDIDATE_RATIOS.forEach(cand => {
+        const diff = Math.abs(Math.log(rAsp / cand.val));
+        if (diff < bDiff) { bDiff = diff; bAsp = cand; }
+      });
+      const tRatio = bAsp.val;
+      if (fbw / fbh > tRatio) {
+        const newH = fbw / tRatio;
+        fby -= (newH - fbh) / 2;
+        fbh = newH;
+      } else {
+        const newW = fbh * tRatio;
+        fbx -= (newW - fbw) / 2;
+        fbw = newW;
+      }
+      return { bx: fbx, by: fby, bw: fbw, bh: fbh, bestAspect: bAsp };
+    }
+
+    const fitted = fitBoxToAspect(minX - pad, minY - pad, maxX + pad, maxY + pad);
+    let bx = fitted.bx, by = fitted.by, bw = fitted.bw, bh = fitted.bh;
+    const bestAspect = fitted.bestAspect;
+
+    const exportW = bw >= bh ? 3200 : Math.round(3200 * (bw / bh));
+    const exportH = bh > bw ? 3200 : Math.round(3200 * (bh / bw));
+    const cropViewBox = `${bx.toFixed(1)} ${by.toFixed(1)} ${bw.toFixed(1)} ${bh.toFixed(1)}`;
+    svg.setAttribute("viewBox", cropViewBox);
+
+    const corners = [[bx, by], [bx + bw, by], [bx, by + bh], [bx + bw, by + bh]];
+    const maxCornerDist = Math.max(...corners.map(([cx0, cy0]) => Math.hypot(cx0 - CX, cy0 - CY)));
+    const SEC_R = Math.ceil(maxCornerDist * 1.08);
+
+    el("rect", { x: bx - 120, y: by - 120, width: bw + 240, height: bh + 240, fill: "#101217" }, layerBg);
+    el("rect", { x: bx - 120, y: by - 120, width: bw + 240, height: bh + 240, fill: "url(#swissGrid)" }, layerBg);
+
+    l1Nodes.forEach(l1 => {
+      const gSec = el("radialGradient", {
+        id: `sectorGrad_${l1.catId}`,
+        gradientUnits: "userSpaceOnUse",
+        cx: CX, cy: CY, r: SEC_R
+      }, defs);
+      el("stop", { offset: "0%", "stop-color": l1.color, "stop-opacity": "0.012" }, gSec);
+      el("stop", { offset: "48%", "stop-color": l1.color, "stop-opacity": "0.036" }, gSec);
+      el("stop", { offset: "85%", "stop-color": l1.color, "stop-opacity": "0.020" }, gSec);
+      el("stop", { offset: "100%", "stop-color": l1.color, "stop-opacity": "0.004" }, gSec);
+
+      const a1 = ((l1.sectorStart - 0.3) * Math.PI) / 180;
+      const a2 = ((l1.sectorEnd + 0.3) * Math.PI) / 180;
+      const x1 = CX + Math.cos(a1) * SEC_R, y1 = CY + Math.sin(a1) * SEC_R;
+      const x2 = CX + Math.cos(a2) * SEC_R, y2 = CY + Math.sin(a2) * SEC_R;
+      el("path", {
+        d: `M ${CX} ${CY} L ${x1.toFixed(1)} ${y1.toFixed(1)} A ${SEC_R} ${SEC_R} 0 ${(l1.sectorEnd - l1.sectorStart) > 180 ? 1 : 0} 1 ${x2.toFixed(1)} ${y2.toFixed(1)} Z`,
+        fill: `url(#sectorGrad_${l1.catId})`
+      }, layerSectors);
+    });
+
+    [250, 470, 690, 910].forEach(r => {
+      el("circle", {
+        cx: CX, cy: CY, r,
+        fill: "none",
+        stroke: "rgba(255, 255, 255, 0.085)",
+        "stroke-width": "0.85",
+        "stroke-dasharray": "2 8",
+        opacity: "0.85"
+      }, layerSectors);
+    });
+
+    const dividerAngles = l1Nodes.length > 1 ? l1Nodes.map(l1 => l1.sectorStart) : [];
+    dividerAngles.forEach(deg => {
+      const a = (deg * Math.PI) / 180;
+      const rIn = 122, rOut = SEC_R;
+      el("line", {
+        x1: (CX + Math.cos(a) * rIn).toFixed(1),
+        y1: (CY + Math.sin(a) * rIn).toFixed(1),
+        x2: (CX + Math.cos(a) * rOut).toFixed(1),
+        y2: (CY + Math.sin(a) * rOut).toFixed(1),
+        stroke: "rgba(255, 255, 255, 0.095)",
+        "stroke-width": "0.9",
+        "stroke-dasharray": "4 6",
+        opacity: "0.85"
+      }, layerSectors);
+    });
+
+    const posterCornerRects = [];
+    function pushCornerRect(gEl) {
+      const bb = gEl.getBBox();
+      posterCornerRects.push({ x: bb.x, y: bb.y, w: bb.width, h: bb.height });
+    }
+    function drawBrackets() {
+      const arm = 18;
+      const inset = 24;
+      const frameColor = "rgba(242, 240, 235, 0.34)";
+      const bracketCoords = [
+        `M ${bx + inset} ${by + inset + arm} L ${bx + inset} ${by + inset} L ${bx + inset + arm} ${by + inset}`,
+        `M ${bx + bw - inset - arm} ${by + inset} L ${bx + bw - inset} ${by + inset} L ${bx + bw - inset} ${by + inset + arm}`,
+        `M ${bx + inset} ${by + bh - inset - arm} L ${bx + inset} ${by + bh - inset} L ${bx + inset + arm} ${by + bh - inset}`,
+        `M ${bx + bw - inset - arm} ${by + bh - inset} L ${bx + bw - inset} ${by + bh - inset} L ${bx + bw - inset} ${by + bh - inset - arm}`
+      ];
+      bracketCoords.forEach(d => {
+        el("path", { d, fill: "none", stroke: frameColor, "stroke-width": "1.4", opacity: "0.72" }, layerPoster);
+      });
+    }
+
+    {
+      drawBrackets();
+      const uiScale = Math.max(0.68, Math.min(1.0, bw / 1750));
+      const M = Math.round(48 * uiScale);
+      const leftX = bx + M;
+      const rightX = bx + bw - M;
+      const topY = by + Math.round(36 * uiScale);
+
+      // 1) 左上角：5 个特质标签（左对齐竖排，去小字标题，极简干练）
+      const gTopLeft = el("g", { id: "poster-tags" }, layerPoster);
+      const tagFs = Number((27 * uiScale).toFixed(1));
+      const hashFs = Number((25 * uiScale).toFixed(1));
+      const tagStartY = topY + Math.round(14 * uiScale);
+      const tagLineH = Math.round(36 * uiScale);
+      tagList.forEach((tg, idx) => {
+        const ty = tagStartY + idx * tagLineH;
+        const rowEl = el("text", {
+          x: leftX, y: ty,
+          "text-anchor": "start",
+          "dominant-baseline": "central",
+          fill: "#F2F0EB",
+          "font-size": String(tagFs),
+          "font-weight": "700",
+          "letter-spacing": "0.03em"
+        }, gTopLeft);
+        const hashSpan = el("tspan", {
+          fill: "#D65A4C",
+          "font-size": String(hashFs),
+          "font-weight": "700"
+        }, rowEl);
+        hashSpan.textContent = "#";
+        const bodySpan = el("tspan", {
+          fill: "#F2F0EB",
+          "font-size": String(tagFs),
+          "font-weight": "700",
+          dx: String(Math.round(5 * uiScale))
+        }, rowEl);
+        bodySpan.textContent = tg;
+      });
+      pushCornerRect(gTopLeft);
+
+      // 2) 右上角：年龄 + 姓名（姓名在最右，去小字标题，底部细基准线 + 朱砂红短强调条）
+      const gTopRight = el("g", { id: "poster-identity" }, layerPoster);
+      const idValY = topY + Math.round(20 * uiScale);
+      const COL_PAD = Math.round(26 * uiScale);
+      const nameFs = Number((42 * uiScale).toFixed(1));
+      const ageFs = Number((32 * uiScale).toFixed(1));
+
+      // 姓名在最右
+      const nameEl = el("text", {
+        x: rightX, y: idValY,
+        "text-anchor": "end",
+        "dominant-baseline": "central",
+        fill: "#F2F0EB",
+        "font-size": String(nameFs),
+        "font-weight": "800",
+        "letter-spacing": "0.04em"
+      }, gTopRight);
+      nameEl.textContent = prof.name;
+      const nameBB = nameEl.getBBox();
+
+      // 竖向细分隔线
+      const divX = nameBB.x - COL_PAD;
+      const divHalf = Math.round(18 * uiScale);
+      el("line", {
+        x1: divX, y1: idValY - divHalf, x2: divX, y2: idValY + divHalf,
+        stroke: "rgba(242, 240, 235, 0.22)", "stroke-width": "1.2"
+      }, gTopRight);
+
+      // 年龄在左
+      const ageEl = el("text", {
+        x: divX - COL_PAD, y: idValY + Math.round(2 * uiScale),
+        "text-anchor": "end",
+        "dominant-baseline": "central",
+        fill: "#C8CDD6",
+        "font-size": String(ageFs),
+        "font-weight": "700",
+        "letter-spacing": "0.03em"
+      }, gTopRight);
+      ageEl.textContent = prof.ageText;
+      const ageBB = ageEl.getBBox();
+
+      // 底部细基准线 + 姓名下方朱砂红强调条
+      const ruleY = idValY + Math.round(34 * uiScale);
+      el("line", {
+        x1: ageBB.x, y1: ruleY, x2: rightX, y2: ruleY,
+        stroke: "rgba(242, 240, 235, 0.16)", "stroke-width": "1"
+      }, gTopRight);
+      el("rect", {
+        x: nameBB.x, y: ruleY - 1.5, width: Math.max(40, Math.round(rightX - nameBB.x)), height: 3,
+        fill: "#BD4B3E"
+      }, gTopRight);
+
+      pushCornerRect(gTopRight);
+    }
+    // ================= 真实 SVG DOM 审计与 TOPO_STATS 输出 =================
+    function auditTopology() {
+      const bboxes = allLabelEntries.map(entry => {
+        const bb = entry.el.getBBox();
+        return {
+          id: entry.node.id,
+          label: entry.node.label,
+          x: bb.x, y: bb.y, w: bb.width, h: bb.height
+        };
+      });
+
+      let overlaps = 0;
+      for (let i = 0; i < bboxes.length; i++) {
+        for (let j = i + 1; j < bboxes.length; j++) {
+          if (rectIntersectsRect(bboxes[i], bboxes[j], 0.5)) {
+            overlaps++;
+          }
+        }
+        for (let k = 0; k < obstacleCircles.length; k++) {
+          const c = obstacleCircles[k];
+          if (c.id === bboxes[i].id) continue;
+          if (circleIntersectsRect(c.cx, c.cy, c.rawR, bboxes[i], 0.5)) {
+            overlaps++;
+          }
+        }
+      }
+
+      // 校验实体圆球 (L0/L1/L2) 之间无重叠，且 L2 圆内文字完全位于圆内
+      for (let i = 0; i < obstacleCircles.length; i++) {
+        for (let j = i + 1; j < obstacleCircles.length; j++) {
+          const a = obstacleCircles[i], b = obstacleCircles[j];
+          if (Math.hypot(b.cx - a.cx, b.cy - a.cy) < a.rawR + b.rawR + 0.5) {
+            overlaps++;
+          }
+        }
+      }
+
+      let outOfBoundsCount = 0;
+      bboxes.forEach(b => {
+        if (b.x < bx || b.y < by || b.x + b.w > bx + bw || b.y + b.h > by + bh) outOfBoundsCount++;
+      });
+      nodes.forEach(n => {
+        if (n.level <= 2) {
+          if (n.x - n.r < bx || n.y - n.r < by || n.x + n.r > bx + bw || n.y + n.r > by + bh) outOfBoundsCount++;
+        }
+      });
+      l2Nodes.forEach(n => {
+        if (n.innerTextEl) {
+          const tbb = n.innerTextEl.getBBox();
+          const corners = [
+            [tbb.x, tbb.y],
+            [tbb.x + tbb.width, tbb.y],
+            [tbb.x, tbb.y + tbb.height],
+            [tbb.x + tbb.width, tbb.y + tbb.height]
+          ];
+          const maxD = Math.max(...corners.map(([cx0, cy0]) => Math.hypot(cx0 - n.x, cy0 - n.y)));
+          if (maxD > n.r - 0.5) outOfBoundsCount++;
+        }
+      });
+
+      let l0InnerSafe = true;
+      if (l0Node.innerTextEls && l0Node.innerTextEls.length > 0) {
+        l0Node.innerTextEls.forEach(tEl => {
+          const { maxDist } = getTextCornerMaxDist(tEl, CX, CY);
+          if (maxDist > l0Node.r - 7) l0InnerSafe = false;
+        });
+      }
+
+      let l1InnerOverflowCount = 0;
+      l1Nodes.forEach(n => {
+        if (n.innerTextEls && n.innerTextEls.length > 0) {
+          n.innerTextEls.forEach(tEl => {
+            const { maxDist } = getTextCornerMaxDist(tEl, n.x, n.y);
+            if (maxDist > n.r - 7) l1InnerOverflowCount++;
+          });
+        }
+      });
+
+      let cornerOverlapCount = 0;
+      let posterMinGap = Infinity;
+      posterCornerRects.forEach(cr => {
+        bboxes.forEach(b => {
+          if (rectIntersectsRect(cr, b, 4)) cornerOverlapCount++;
+          const d = rectToRectDist(cr, b);
+          if (d < posterMinGap) posterMinGap = d;
+        });
+        obstacleCircles.forEach(c => {
+          if (circleIntersectsRect(c.cx, c.cy, c.rawR, cr, 4)) cornerOverlapCount++;
+          const d = circleToRectDist(c.cx, c.cy, c.rawR, cr);
+          if (d < posterMinGap) posterMinGap = d;
+        });
+        dots.forEach(d => {
+          if (circleIntersectsRect(d.x, d.y, d.r, cr, 3)) cornerOverlapCount++;
+          const dist = circleToRectDist(d.x, d.y, d.r, cr);
+          if (dist < posterMinGap) posterMinGap = dist;
+        });
+      });
+
+      const fontSizes = itemNodes.map(n => n.fontSize);
+      const l2Rs = l2Nodes.map(n => n.r);
+      const l2Fss = l2Nodes.map(n => n.fontSize);
+
+      const stats = {
+        overlaps,
+        outOfBoundsCount,
+        l0InnerSafe,
+        l1InnerOverflowCount,
+        cornerOverlapCount,
+        posterMinGap: Number(posterMinGap.toFixed(1)),
+        exportAspect: bestAspect.label,
+        exportW,
+        exportH,
+        l2R: `${Math.min(...l2Rs).toFixed(1)}~${Math.max(...l2Rs).toFixed(1)}`,
+        l2FontSize: `${Math.min(...l2Fss).toFixed(1)}~${Math.max(...l2Fss).toFixed(1)}`,
+        minFontSize: Number(Math.min(...fontSizes).toFixed(2)),
+        maxFontSize: Number(Math.max(...fontSizes).toFixed(2)),
+        cropViewBox,
+        fillRatio: Number(((rawW * rawH) / (bw * bh)).toFixed(4)),
+        labeledNodes: itemNodes.length,
+        dotCount: dots.length,
+        intraLinksCount: intraLinkEls.length,
+        crossLinksCount: crossLinkEls.length
+      };
+      console.log("TOPO_STATS " + JSON.stringify(stats));
+      return stats;
+    }
+
+    auditTopology();
+
+    // ================= 交互：悬停高亮关联链路 + 滚轮缩放拖拽平移 =================
+    const tooltip = document.getElementById("tooltip");
+    const ttCat = document.getElementById("tt-cat");
+    const ttTitle = document.getElementById("tt-title");
+    const ttMeta = document.getElementById("tt-meta");
+
+    const adjMap = new Map();
+    function addAdj(a, b) {
+      if (!adjMap.has(a)) adjMap.set(a, new Set());
+      if (!adjMap.has(b)) adjMap.set(b, new Set());
+      adjMap.get(a).add(b);
+      adjMap.get(b).add(a);
+    }
+    edges.forEach(e => addAdj(e.source.id, e.target.id));
+    DATA.intraLinks.forEach(([a, b]) => addAdj(a, b));
+    DATA.crossLinks.forEach(([a, b]) => addAdj(a, b));
+
+    function highlightNode(nodeId) {
+      const n = nodeById[nodeId];
+      if (!n) return;
+      const related = new Set([nodeId]);
+      let cur = n;
+      while (cur && cur.parent) {
+        related.add(cur.parent.id);
+        cur = cur.parent;
+      }
+      const neighbors = adjMap.get(nodeId) || new Set();
+      neighbors.forEach(nid => related.add(nid));
+
+      document.querySelectorAll(".node-group, .label-el").forEach(elNode => {
+        const id = elNode.getAttribute("data-id");
+        if (related.has(id)) {
+          elNode.classList.add("highlighted");
+          elNode.classList.remove("dimmed");
+        } else {
+          elNode.classList.add("dimmed");
+          elNode.classList.remove("highlighted");
+        }
+      });
+
+      document.querySelectorAll(".link-el").forEach(lEl => {
+        const pair = (lEl.getAttribute("data-nodes") || "").split(",");
+        if (related.has(pair[0]) && related.has(pair[1])) {
+          lEl.classList.add("highlighted");
+          lEl.classList.remove("dimmed");
+        } else {
+          lEl.classList.add("dimmed");
+          lEl.classList.remove("highlighted");
+        }
+      });
+
+      document.querySelectorAll(".dot-el").forEach(dEl => {
+        if (dEl.getAttribute("data-cat") === n.catId) dEl.classList.remove("dimmed");
+        else dEl.classList.add("dimmed");
+      });
+
+      ttCat.textContent = n.catLabel || (n.level === 0 ? "CORE AGENT" : n.label);
+      ttCat.style.color = n.ink || n.color || "#F2F0EB";
+      ttTitle.textContent = n.label;
+      if (n.level === 0) {
+        ttMeta.textContent = `${n.sub} · 6 大模块 · ${itemNodes.length} 个核心能力节点 · ${dots.length} 颗长尾星尘`;
+      } else if (n.level === 1) {
+        ttMeta.textContent = n.stat;
+      } else if (n.level === 2) {
+        ttMeta.textContent = `二级分类目录 · 所属大类：${n.catLabel}`;
+      } else {
+        ttMeta.textContent = `流量指数：${n.flow}/100 · 字号 ${n.fontSize.toFixed(1)}px` + (n.groupLabel ? ` · ${n.groupLabel}` : "");
+      }
+      tooltip.classList.add("visible");
+    }
+
+    function clearHighlight() {
+      document.querySelectorAll(".dimmed, .highlighted").forEach(elNode => {
+        elNode.classList.remove("dimmed", "highlighted");
+      });
+      tooltip.classList.remove("visible");
+    }
+
+    document.querySelectorAll(".node-group, .label-el").forEach(target => {
+      target.style.cursor = "pointer";
+      target.addEventListener("mouseenter", () => {
+        const id = target.getAttribute("data-id");
+        if (id) highlightNode(id);
+      });
+      target.addEventListener("mouseleave", clearHighlight);
+    });
+
+    // 滚轮缩放 + 拖拽平移（默认视图为紧裁后的 cropViewBox）
+    const stage = document.getElementById("stage");
+    let vb = { x: bx, y: by, w: bw, h: bh };
+    let isPanning = false;
+    let startPt = { x: 0, y: 0 };
+
+    function applyVB() {
+      svg.setAttribute("viewBox", `${vb.x.toFixed(2)} ${vb.y.toFixed(2)} ${vb.w.toFixed(2)} ${vb.h.toFixed(2)}`);
+    }
+
+    stage.addEventListener("wheel", e => {
+      e.preventDefault();
+      const scale = e.deltaY > 0 ? 1.1 : 0.9;
+      const rect = svg.getBoundingClientRect();
+      const mx = (e.clientX - rect.left) / rect.width;
+      const my = (e.clientY - rect.top) / rect.height;
+
+      const newW = Math.max(480, Math.min(bw * 1.4, vb.w * scale));
+      const newH = Math.max(400, Math.min(bh * 1.4, vb.h * scale));
+      vb.x += (vb.w - newW) * mx;
+      vb.y += (vb.h - newH) * my;
+      vb.w = newW;
+      vb.h = newH;
+      applyVB();
+    }, { passive: false });
+
+    stage.addEventListener("mousedown", e => {
+      isPanning = true;
+      stage.classList.add("dragging");
+      startPt = { x: e.clientX, y: e.clientY };
+    });
+
+    window.addEventListener("mousemove", e => {
+      if (!isPanning) return;
+      const rect = svg.getBoundingClientRect();
+      const dx = (e.clientX - startPt.x) * (vb.w / rect.width);
+      const dy = (e.clientY - startPt.y) * (vb.h / rect.height);
+      vb.x -= dx;
+      vb.y -= dy;
+      startPt = { x: e.clientX, y: e.clientY };
+      applyVB();
+    });
+
+    window.addEventListener("mouseup", () => {
+      isPanning = false;
+      stage.classList.remove("dragging");
+    });
+
+    stage.addEventListener("dblclick", () => {
+      vb = { x: bx, y: by, w: bw, h: bh };
+      applyVB();
+    });
+
+    // 网页端一键保存高清 PNG（无头截图时自动隐藏按钮）
+    (function setupExportButton() {
+      const btn = document.getElementById("export-btn");
+      if (!btn) return;
+      const isHeadless = navigator.webdriver || new URLSearchParams(location.search).get("headless") === "1";
+      if (isHeadless) {
+        btn.style.display = "none";
+        return;
+      }
+      btn.addEventListener("click", () => {
+        btn.disabled = true;
+        btn.textContent = "正在生成...";
+        try {
+          const clone = svg.cloneNode(true);
+          clone.setAttribute("viewBox", cropViewBox);
+          clone.setAttribute("width", String(exportW));
+          clone.setAttribute("height", String(exportH));
+          const xml = new XMLSerializer().serializeToString(clone);
+          const blob = new Blob([xml], { type: "image/svg+xml;charset=utf-8" });
+          const url = URL.createObjectURL(blob);
+          const img = new Image();
+          img.onload = () => {
+            const canvas = document.createElement("canvas");
+            canvas.width = exportW;
+            canvas.height = exportH;
+            const ctx = canvas.getContext("2d");
+            ctx.fillStyle = "#101217";
+            ctx.fillRect(0, 0, exportW, exportH);
+            ctx.drawImage(img, 0, 0, exportW, exportH);
+            URL.revokeObjectURL(url);
+            const a = document.createElement("a");
+            a.download = `${(DATA.profile && DATA.profile.name) || "agent"}-map.png`;
+            a.href = canvas.toDataURL("image/png");
+            a.click();
+            btn.disabled = false;
+            btn.textContent = "保存高清 PNG";
+          };
+          img.onerror = () => {
+            URL.revokeObjectURL(url);
+            btn.disabled = false;
+            btn.textContent = "保存失败，请直接截图";
+          };
+          img.src = url;
+        } catch (err) {
+          btn.disabled = false;
+          btn.textContent = "保存失败";
+        }
+      });
+    })();
+  </script>
+</body>
+</html>

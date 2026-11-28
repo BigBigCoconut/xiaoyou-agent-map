@@ -1,0 +1,1117 @@
+{
+  "agent": {
+    "name": "小柚",
+    "framework": "HERMES AGENT",
+    "age_days": 121
+  },
+  "top10_tags": [
+    "赛博包工头",
+    "多机总控",
+    "技能囤积癖",
+    "模型海王",
+    "自媒体工厂",
+    "生活大管家",
+    "中转站大户",
+    "全平台在线",
+    "智能家居控",
+    "百日老友"
+  ],
+  "sectors": {
+    "usage": {
+      "hero_num": "4",
+      "hero_unit": "大领域",
+      "groups": [
+        {
+          "label": "工作/专业",
+          "items": [
+            {
+              "id": "u_code",
+              "label": "写代码",
+              "weight": 96,
+              "extra_dots": 4,
+              "children": [
+                {
+                  "label": "自动化脚本",
+                  "weight": 54
+                },
+                {
+                  "label": "交互网页与预览",
+                  "weight": 48
+                },
+                {
+                  "label": "MCP 与环境排障",
+                  "weight": 42
+                }
+              ]
+            },
+            {
+              "label": "日报与工单",
+              "weight": 78,
+              "extra_dots": 3,
+              "children": [
+                {
+                  "label": "每日工作汇总",
+                  "weight": 44
+                },
+                {
+                  "label": "周报与月报草稿",
+                  "weight": 34
+                },
+                {
+                  "label": "工单进度追踪",
+                  "weight": 36
+                }
+              ]
+            },
+            {
+              "label": "Agent 自维护",
+              "weight": 84,
+              "extra_dots": 3,
+              "children": [
+                {
+                  "label": "系统与记忆运维",
+                  "weight": 46
+                },
+                {
+                  "label": "每日自动备份",
+                  "weight": 40
+                },
+                {
+                  "label": "通道健康巡检",
+                  "weight": 32
+                }
+              ]
+            },
+            {
+              "label": "技术调研",
+              "weight": 46,
+              "extra_dots": 2,
+              "children": [
+                {
+                  "label": "工具选型对比",
+                  "weight": 28
+                },
+                {
+                  "label": "社区实测反馈",
+                  "weight": 24
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "label": "内容创作",
+          "items": [
+            {
+              "label": "视频文案与分镜",
+              "weight": 82,
+              "extra_dots": 3,
+              "children": [
+                {
+                  "label": "口播脚本整理",
+                  "weight": 42
+                },
+                {
+                  "label": "分镜与信息节奏",
+                  "weight": 38
+                }
+              ]
+            },
+            {
+              "id": "u_video",
+              "label": "剪辑配音与封面",
+              "weight": 88,
+              "extra_dots": 4,
+              "children": [
+                {
+                  "label": "粗剪与字幕对齐",
+                  "weight": 45
+                },
+                {
+                  "label": "IndexTTS 配音",
+                  "weight": 42
+                },
+                {
+                  "label": "信息图与封面设计",
+                  "weight": 52
+                }
+              ]
+            },
+            {
+              "label": "多平台评论巡检",
+              "weight": 62,
+              "extra_dots": 3,
+              "children": [
+                {
+                  "label": "B站与社媒动态",
+                  "weight": 34
+                },
+                {
+                  "label": "商单与报价评估",
+                  "weight": 26
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "label": "生活/日常",
+          "items": [
+            {
+              "id": "u_smarthome",
+              "label": "智能家居自控",
+              "weight": 86,
+              "extra_dots": 3,
+              "children": [
+                {
+                  "label": "空调夜间守温",
+                  "weight": 52
+                },
+                {
+                  "label": "窗帘与灯光联动",
+                  "weight": 32
+                }
+              ]
+            },
+            {
+              "label": "健康与饮食",
+              "weight": 76,
+              "extra_dots": 5,
+              "children": [
+                {
+                  "label": "拍照估热量与钠",
+                  "weight": 46
+                },
+                {
+                  "label": "双账号睡眠日报",
+                  "weight": 44
+                },
+                {
+                  "label": "体重周报与月报",
+                  "weight": 28
+                },
+                {
+                  "label": "力量训练提醒",
+                  "weight": 24
+                }
+              ]
+            },
+            {
+              "label": "邮件待办管家",
+              "weight": 72,
+              "extra_dots": 4,
+              "children": [
+                {
+                  "label": "新邮件10分扫描",
+                  "weight": 42
+                },
+                {
+                  "label": "过期提醒续催",
+                  "weight": 36
+                },
+                {
+                  "label": "通勤下雨预报",
+                  "weight": 28
+                }
+              ]
+            },
+            {
+              "label": "出行与攻略",
+              "weight": 58,
+              "extra_dots": 5,
+              "children": [
+                {
+                  "label": "旅行行程规划",
+                  "weight": 32
+                },
+                {
+                  "label": "酒店免退提醒",
+                  "weight": 26
+                },
+                {
+                  "label": "顺路找店比距离",
+                  "weight": 24
+                }
+              ]
+            },
+            {
+              "label": "保险与理赔",
+              "weight": 56,
+              "extra_dots": 4,
+              "children": [
+                {
+                  "label": "条款与费率解析",
+                  "weight": 30
+                },
+                {
+                  "label": "家庭投保方案",
+                  "weight": 28
+                },
+                {
+                  "label": "商保自动报案",
+                  "weight": 22
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "label": "学习/研究",
+          "items": [
+            {
+              "label": "英语词源讲解",
+              "weight": 30,
+              "extra_dots": 2
+            },
+            {
+              "label": "哲学与思潮笔记",
+              "weight": 24,
+              "extra_dots": 2
+            },
+            {
+              "label": "体育赛事提醒",
+              "weight": 28,
+              "extra_dots": 2
+            }
+          ]
+        }
+      ]
+    },
+    "tools": {
+      "hero_num": "273",
+      "hero_unit": "技能 · 46 巡检",
+      "groups": [
+        {
+          "label": "技能/插件库",
+          "items": [
+            {
+              "id": "t_skills",
+              "label": "273 技能库",
+              "weight": 98,
+              "extra_dots": 16,
+              "children": [
+                {
+                  "label": "生产力流 (44)",
+                  "weight": 50,
+                  "extra_dots": 4
+                },
+                {
+                  "label": "软件开发 (33)",
+                  "weight": 48,
+                  "extra_dots": 4
+                },
+                {
+                  "label": "多 Agent 协作 (28)",
+                  "weight": 42,
+                  "extra_dots": 3
+                },
+                {
+                  "label": "创意与视频 (21)",
+                  "weight": 44,
+                  "extra_dots": 3
+                },
+                {
+                  "label": "调研与 MLOps (23)",
+                  "weight": 36,
+                  "extra_dots": 3
+                },
+                {
+                  "label": "社媒与运维 (19)",
+                  "weight": 34,
+                  "extra_dots": 3
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "label": "外部服务 (MCP)",
+          "items": [
+            {
+              "label": "浏览器自动化",
+              "weight": 84,
+              "extra_dots": 3,
+              "children": [
+                {
+                  "label": "OpenCLI / Chrome",
+                  "weight": 70
+                },
+                {
+                  "label": "凭据保险库",
+                  "weight": 42
+                },
+                {
+                  "label": "网页与文档提取",
+                  "weight": 38
+                }
+              ]
+            },
+            {
+              "label": "项目管理 MCP",
+              "weight": 66,
+              "extra_dots": 2,
+              "children": [
+                {
+                  "label": "工单检索与流转",
+                  "weight": 34
+                }
+              ]
+            },
+            {
+              "label": "P4 版本库 MCP",
+              "weight": 58,
+              "extra_dots": 2,
+              "children": [
+                {
+                  "label": "提交与文件历史",
+                  "weight": 30
+                }
+              ]
+            },
+            {
+              "label": "UE 编辑器 MCP",
+              "weight": 46,
+              "extra_dots": 2,
+              "children": [
+                {
+                  "label": "白盒机制原型",
+                  "weight": 26
+                }
+              ]
+            },
+            {
+              "label": "桌面控屏",
+              "weight": 36,
+              "extra_dots": 2
+            }
+          ]
+        },
+        {
+          "label": "本机命令行/脚本",
+          "items": [
+            {
+              "label": "终端与代码执行",
+              "weight": 94,
+              "extra_dots": 4,
+              "children": [
+                {
+                  "label": "Python 自动化流",
+                  "weight": 56
+                },
+                {
+                  "label": "FFmpeg 音视频",
+                  "weight": 46
+                },
+                {
+                  "label": "Git / gh CLI",
+                  "weight": 38
+                }
+              ]
+            },
+            {
+              "label": "文件读写检索",
+              "weight": 88,
+              "extra_dots": 3,
+              "children": [
+                {
+                  "label": "Ripgrep 全文搜",
+                  "weight": 44
+                },
+                {
+                  "label": "PDF / Office 解析",
+                  "weight": 38
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "label": "协同 Agent/分身",
+          "items": [
+            {
+              "label": "子代理并发",
+              "weight": 74,
+              "extra_dots": 3,
+              "children": [
+                {
+                  "label": "独立调研批处理",
+                  "weight": 36
+                }
+              ]
+            },
+            {
+              "id": "t_lili",
+              "label": "家庭分身 · 理理",
+              "weight": 68,
+              "extra_dots": 2,
+              "children": [
+                {
+                  "label": "健康与保险群",
+                  "weight": 38
+                }
+              ]
+            },
+            {
+              "id": "t_pi",
+              "label": "外部编程助手 · Pi",
+              "weight": 64,
+              "extra_dots": 2,
+              "children": [
+                {
+                  "label": "pi-web 长任务",
+                  "weight": 36
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "label": "定时与自动任务",
+          "items": [
+            {
+              "id": "t_cron",
+              "label": "46 项活跃巡检",
+              "weight": 96,
+              "extra_dots": 14,
+              "children": [
+                {
+                  "label": "凌晨备份与记忆日报",
+                  "weight": 48,
+                  "extra_dots": 3
+                },
+                {
+                  "label": "邮件与社媒盯盘",
+                  "weight": 52,
+                  "extra_dots": 3
+                },
+                {
+                  "label": "健康/睡眠/饮食日报",
+                  "weight": 46,
+                  "extra_dots": 3
+                },
+                {
+                  "label": "工作日报与打包盯群",
+                  "weight": 44,
+                  "extra_dots": 3
+                },
+                {
+                  "label": "旅行免退与额度提醒",
+                  "weight": 36,
+                  "extra_dots": 4
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    "models": {
+      "hero_num": "28",
+      "hero_unit": "别名 · 5 通道",
+      "groups": [
+        {
+          "label": "第三方中转站",
+          "items": [
+            {
+              "id": "mod_cm",
+              "label": "CodeMaker 中转",
+              "weight": 90,
+              "extra_dots": 5,
+              "children": [
+                {
+                  "id": "mod_opus",
+                  "label": "Claude Opus 5.5",
+                  "weight": 88
+                },
+                {
+                  "id": "mod_cm_ds",
+                  "label": "DeepSeek Flash",
+                  "weight": 80
+                },
+                {
+                  "id": "mod_cm_gpt",
+                  "label": "GPT-6.1 系列",
+                  "weight": 76
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "label": "官方会员登录",
+          "items": [
+            {
+              "id": "mod_agy",
+              "label": "Antigravity 订阅",
+              "weight": 84,
+              "extra_dots": 3,
+              "children": [
+                {
+                  "id": "mod_gemini",
+                  "label": "Gemini 4 系列",
+                  "weight": 92
+                }
+              ]
+            },
+            {
+              "id": "mod_codex",
+              "label": "Codex 订阅",
+              "weight": 78,
+              "extra_dots": 3,
+              "children": [
+                {
+                  "id": "mod_gpt",
+                  "label": "GPT-6.1 / 6.2",
+                  "weight": 86
+                },
+                {
+                  "label": "重置券到期监控",
+                  "weight": 34
+                }
+              ]
+            },
+            {
+              "id": "mod_grok_sub",
+              "label": "SuperGrok 订阅",
+              "weight": 66,
+              "extra_dots": 2,
+              "children": [
+                {
+                  "id": "mod_grok",
+                  "label": "Grok 4.7",
+                  "weight": 66
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "label": "官方 API",
+          "items": [
+            {
+              "id": "mod_ds_api",
+              "label": "DeepSeek 官方 API",
+              "weight": 64,
+              "extra_dots": 2
+            },
+            {
+              "id": "mod_xai_api",
+              "label": "xAI 官方 API",
+              "weight": 46,
+              "extra_dots": 2
+            },
+            {
+              "id": "mod_oai_api",
+              "label": "OpenAI 官方 API",
+              "weight": 36,
+              "extra_dots": 1
+            }
+          ]
+        },
+        {
+          "label": "统一路由网关",
+          "items": [
+            {
+              "id": "mod_magpie",
+              "label": "Magpie 统一网关",
+              "weight": 100,
+              "extra_dots": 8,
+              "children": [
+                {
+                  "label": "5 级自动兜底链",
+                  "weight": 48,
+                  "extra_dots": 2
+                },
+                {
+                  "label": "28 个模型别名",
+                  "weight": 44
+                },
+                {
+                  "label": "按需额度底栏",
+                  "weight": 38
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "label": "本地模型",
+          "items": [
+            {
+              "label": "本地向量与重排",
+              "weight": 40,
+              "extra_dots": 2
+            },
+            {
+              "label": "语音合成引擎",
+              "weight": 48,
+              "extra_dots": 2,
+              "children": [
+                {
+                  "label": "豆包 / Edge / IndexTTS",
+                  "weight": 34
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    "hardware": {
+      "hero_num": "5",
+      "hero_unit": "台跨机",
+      "groups": [
+        {
+          "label": "主力宿主",
+          "items": [
+            {
+              "id": "h_linux",
+              "label": "Linux 主机",
+              "weight": 98,
+              "extra_dots": 4,
+              "children": [
+                {
+                  "label": "24h 常驻守护",
+                  "weight": 56
+                },
+                {
+                  "label": "PostgreSQL 记忆库",
+                  "weight": 48
+                },
+                {
+                  "label": "本地 Web 预览",
+                  "weight": 44
+                },
+                {
+                  "label": "阿里云 OSS 备份",
+                  "weight": 38
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "label": "跨机控制",
+          "items": [
+            {
+              "id": "h_win",
+              "label": "办公 Win 主机",
+              "weight": 84,
+              "extra_dots": 3,
+              "children": [
+                {
+                  "label": "Tailscale + SSH",
+                  "weight": 50
+                },
+                {
+                  "label": "UE 编辑器与文档",
+                  "weight": 40
+                },
+                {
+                  "label": "侧边任务队列",
+                  "weight": 32
+                }
+              ]
+            },
+            {
+              "id": "h_mac",
+              "label": "MacBook Pro",
+              "weight": 78,
+              "extra_dots": 3,
+              "children": [
+                {
+                  "label": "Colima 容器常驻",
+                  "weight": 42
+                },
+                {
+                  "label": "家庭自动化中枢",
+                  "weight": 44
+                }
+              ]
+            },
+            {
+              "id": "h_gpu",
+              "label": "家用显卡机",
+              "weight": 64,
+              "extra_dots": 3,
+              "children": [
+                {
+                  "label": "IndexTTS 语音合成",
+                  "weight": 42
+                },
+                {
+                  "label": "本地 GPU 算力",
+                  "weight": 34
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "label": "智能家居/外设",
+          "items": [
+            {
+              "id": "h_ha",
+              "label": "Home Assistant",
+              "weight": 90,
+              "extra_dots": 5,
+              "children": [
+                {
+                  "label": "格力空调守温",
+                  "weight": 54
+                },
+                {
+                  "label": "米家与霍曼设备",
+                  "weight": 38
+                },
+                {
+                  "label": "窗帘与全屋灯光",
+                  "weight": 34
+                },
+                {
+                  "label": "语音对话大脑",
+                  "weight": 32
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "label": "手机/平板",
+          "items": [
+            {
+              "label": "安卓手机 ADB",
+              "weight": 54,
+              "extra_dots": 3,
+              "children": [
+                {
+                  "label": "无线调试控制",
+                  "weight": 30
+                },
+                {
+                  "label": "云短信安全桥",
+                  "weight": 28
+                }
+              ]
+            },
+            {
+              "label": "健康穿戴设备",
+              "weight": 42,
+              "extra_dots": 2,
+              "children": [
+                {
+                  "label": "血氧与睡眠同步",
+                  "weight": 30
+                }
+              ]
+            },
+            {
+              "label": "iPad mini",
+              "weight": 22,
+              "extra_dots": 1
+            }
+          ]
+        }
+      ]
+    },
+    "entry": {
+      "hero_num": "7",
+      "hero_unit": "路入口",
+      "groups": [
+        {
+          "label": "IM 软件",
+          "items": [
+            {
+              "id": "e_discord",
+              "label": "Discord",
+              "weight": 98,
+              "extra_dots": 5,
+              "children": [
+                {
+                  "label": "分主题独立频道",
+                  "weight": 54
+                },
+                {
+                  "label": "语音频道自动 TTS",
+                  "weight": 48
+                },
+                {
+                  "label": "定时推送与日报",
+                  "weight": 50
+                }
+              ]
+            },
+            {
+              "id": "e_feishu",
+              "label": "飞书",
+              "weight": 72,
+              "extra_dots": 3,
+              "children": [
+                {
+                  "label": "理理家庭与保险群",
+                  "weight": 42
+                },
+                {
+                  "label": "天气与健康通知",
+                  "weight": 34
+                }
+              ]
+            },
+            {
+              "label": "办公 IM",
+              "weight": 76,
+              "extra_dots": 3,
+              "children": [
+                {
+                  "label": "日报与语音条",
+                  "weight": 44
+                },
+                {
+                  "label": "日程与文档联动",
+                  "weight": 38
+                }
+              ]
+            },
+            {
+              "label": "微信",
+              "weight": 28,
+              "extra_dots": 2
+            }
+          ]
+        },
+        {
+          "label": "官方电脑端",
+          "items": [
+            {
+              "label": "Hermes 桌面端",
+              "weight": 84,
+              "extra_dots": 2,
+              "children": [
+                {
+                  "label": "日常主力交互",
+                  "weight": 48
+                },
+                {
+                  "label": "桌面宠物挂件",
+                  "weight": 36
+                }
+              ]
+            },
+            {
+              "label": "终端 TUI",
+              "weight": 44,
+              "extra_dots": 2
+            },
+            {
+              "label": "网页控制台",
+              "weight": 46,
+              "extra_dots": 2,
+              "children": [
+                {
+                  "label": "本地预览与 pi-web",
+                  "weight": 32
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "label": "手机端",
+          "items": [
+            {
+              "label": "Hermes Relay",
+              "weight": 42,
+              "extra_dots": 2,
+              "children": [
+                {
+                  "label": "配对与语音唤醒",
+                  "weight": 26
+                }
+              ]
+            },
+            {
+              "label": "手机端 IM",
+              "weight": 48,
+              "extra_dots": 2
+            }
+          ]
+        }
+      ]
+    },
+    "memory": {
+      "hero_num": "7700+",
+      "hero_unit": "文档 · 双引擎",
+      "groups": [
+        {
+          "label": "Agent 默认记忆",
+          "items": [
+            {
+              "label": "常驻记忆本",
+              "weight": 92,
+              "extra_dots": 3,
+              "children": [
+                {
+                  "label": "个人档案 USER",
+                  "weight": 50
+                },
+                {
+                  "label": "环境约定 MEMORY",
+                  "weight": 52
+                },
+                {
+                  "label": "04:00 差异备份",
+                  "weight": 38
+                }
+              ]
+            },
+            {
+              "id": "m_skills",
+              "label": "技能经验库",
+              "weight": 90,
+              "extra_dots": 8,
+              "children": [
+                {
+                  "label": "踩坑与规范沉淀",
+                  "weight": 48
+                },
+                {
+                  "label": "工作流持续演化",
+                  "weight": 42
+                }
+              ]
+            },
+            {
+              "label": "历史会话检索",
+              "weight": 74,
+              "extra_dots": 3,
+              "children": [
+                {
+                  "label": "全渠道消息回溯",
+                  "weight": 40
+                },
+                {
+                  "label": "跨会话关键词查",
+                  "weight": 34
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "label": "外接记忆库",
+          "items": [
+            {
+              "id": "m_hindsight",
+              "label": "Hindsight 语义图谱",
+              "weight": 96,
+              "extra_dots": 5,
+              "children": [
+                {
+                  "label": "实体解析与图遍历",
+                  "weight": 48
+                },
+                {
+                  "label": "DeepSeek 自动抽取",
+                  "weight": 46
+                },
+                {
+                  "label": "小柚 / 理理双库隔离",
+                  "weight": 40
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "label": "本地知识/文档库",
+          "items": [
+            {
+              "id": "m_docs",
+              "label": "Syncthing 文档库",
+              "weight": 88,
+              "extra_dots": 8,
+              "children": [
+                {
+                  "label": "生活/健康/保险 (335)",
+                  "weight": 46,
+                  "extra_dots": 4
+                },
+                {
+                  "label": "工作日报与设计 (380)",
+                  "weight": 48,
+                  "extra_dots": 3
+                },
+                {
+                  "label": "项目与系统归档",
+                  "weight": 42,
+                  "extra_dots": 3
+                }
+              ]
+            },
+            {
+              "label": "Obsidian 笔记",
+              "weight": 58,
+              "extra_dots": 3,
+              "children": [
+                {
+                  "label": "多端双链浏览",
+                  "weight": 30
+                },
+                {
+                  "label": "影音与学习收藏",
+                  "weight": 26
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  },
+  "cross_links": [
+    [
+      "u_smarthome",
+      "h_ha"
+    ],
+    [
+      "u_video",
+      "h_gpu"
+    ],
+    [
+      "t_cron",
+      "e_discord"
+    ],
+    [
+      "t_cron",
+      "h_ha"
+    ],
+    [
+      "t_skills",
+      "m_skills"
+    ],
+    [
+      "m_hindsight",
+      "mod_cm_ds"
+    ],
+    [
+      "m_docs",
+      "h_win"
+    ],
+    [
+      "t_lili",
+      "e_feishu"
+    ],
+    [
+      "t_pi",
+      "mod_magpie"
+    ],
+    [
+      "t_pi",
+      "mod_gpt"
+    ],
+    [
+      "u_code",
+      "h_linux"
+    ]
+  ]
+}
