@@ -26,12 +26,13 @@ ROOT_DIR = Path(__file__).resolve().parent.parent
 TAG_LIB_PATH = ROOT_DIR / "tags" / "tag_library.json"
 TEMPLATE_PATH = ROOT_DIR / "template" / "topology.html"
 
-# 固定六大区视觉定义（锁定配色、名称、黄金角度与半径基准）
+# 固定六大区视觉定义（锁定配色、名称、黄金角度、自动计数单位与二级白名单）
 SECTOR_SPECS = [
     {
         "id": "usage",
         "label": "用途",
-        "default_unit": "大领域",
+        "default_unit": "项用途",
+        "allowed_groups": ["工作/专业", "内容创作", "生活/日常", "学习/研究"],
         "color": "#D9465F",
         "colorLight": "#F47C90",
         "colorDark": "#A3243B",
@@ -41,7 +42,8 @@ SECTOR_SPECS = [
     {
         "id": "tools",
         "label": "工具",
-        "default_unit": "项能力",
+        "default_unit": "项工具",
+        "allowed_groups": ["技能/插件库", "外部服务 (MCP)", "本机命令行/脚本", "协同 Agent/分身", "定时与自动任务"],
         "color": "#2E6BE6",
         "colorLight": "#6A9BFF",
         "colorDark": "#1947A8",
@@ -52,6 +54,7 @@ SECTOR_SPECS = [
         "id": "models",
         "label": "模型",
         "default_unit": "个模型",
+        "allowed_groups": ["官方会员", "官方 API", "第三方中转", "路由/反代网关", "本地模型", "多模态/专项"],
         "color": "#D97706",
         "colorLight": "#FBBF24",
         "colorDark": "#B45309",
@@ -62,6 +65,7 @@ SECTOR_SPECS = [
         "id": "hardware",
         "label": "硬件",
         "default_unit": "台设备",
+        "allowed_groups": ["主力宿主", "跨机控制", "智能家居/外设", "手机/平板"],
         "color": "#0F9488",
         "colorLight": "#5EEAD4",
         "colorDark": "#115E59",
@@ -72,6 +76,7 @@ SECTOR_SPECS = [
         "id": "entry",
         "label": "入口",
         "default_unit": "路入口",
+        "allowed_groups": ["IM 软件", "官方电脑端", "终端/IDE", "手机端", "网页/其他"],
         "color": "#15803D",
         "colorLight": "#4ADE80",
         "colorDark": "#166534",
@@ -81,7 +86,8 @@ SECTOR_SPECS = [
     {
         "id": "memory",
         "label": "记忆",
-        "default_unit": "类记忆",
+        "default_unit": "个记忆源",
+        "allowed_groups": ["内置记忆", "外接记忆库", "本地知识/文档库"],
         "color": "#6D28D9",
         "colorLight": "#A78BFA",
         "colorDark": "#4C1D95",
@@ -214,6 +220,51 @@ def calc_sector_score(groups: list[dict[str, Any]]) -> float:
     return score
 
 
+def _collect_leaf_labels(item: dict[str, Any], acc: set[str]) -> int:
+    """递归收集最底层叶子节点名称（去重）并返回本子树 extraDots 总和。"""
+    dots = int(item.get("extraDots", 0) or 0)
+    children = item.get("children") or []
+    if not children:
+        lbl = str(item.get("label", "")).strip()
+        if lbl:
+            acc.add(lbl.lower())
+        return dots
+    for ch in children:
+        dots += _collect_leaf_labels(ch, acc)
+    return dots
+
+
+def calc_auto_hero_count(sid: str, groups_out: list[dict[str, Any]]) -> int:
+    """按统一零作弊规则自动计算每个大区的一级计数（彻底忽略手填数字）。"""
+    if sid in ("usage", "hardware", "entry", "memory"):
+        seen: set[str] = set()
+        for g in groups_out:
+            for it in g["items"]:
+                lbl = str(it.get("label", "")).strip()
+                if lbl:
+                    seen.add(lbl.lower())
+        return len(seen)
+
+    if sid == "tools":
+        leaves: set[str] = set()
+        total_dots = 0
+        for g in groups_out:
+            for it in g["items"]:
+                total_dots += _collect_leaf_labels(it, leaves)
+        return len(leaves) + total_dots
+
+    if sid == "models":
+        model_leaves: set[str] = set()
+        for g in groups_out:
+            if g["label"] == "路由/反代网关":
+                continue
+            for it in g["items"]:
+                _collect_leaf_labels(it, model_leaves)
+        return len(model_leaves)
+
+    return sum(len(g["items"]) for g in groups_out)
+
+
 def build_render_data(raw: dict[str, Any], seed: int | None) -> tuple[dict[str, Any], list[str]]:
     agent = raw.get("agent") or {}
     name = str(agent.get("name", "")).strip()
@@ -243,15 +294,24 @@ def build_render_data(raw: dict[str, Any], seed: int | None) -> tuple[dict[str, 
 
     valid_ids: set[str] = set()
     active_entries: list[tuple[dict[str, Any], dict[str, Any], list[dict[str, Any]], float]] = []
+    invalid_group_errors: list[str] = []
 
     for spec in SECTOR_SPECS:
         sid = spec["id"]
+        allowed = spec["allowed_groups"]
         sec = sectors_raw.get(sid)
         if not sec or not isinstance(sec, dict):
             continue
-        groups_out = []
+        merged_groups: dict[str, list[dict[str, Any]]] = {}
         for grp in sec.get("groups") or []:
             g_label = str(grp.get("label", "")).strip()
+            if not g_label:
+                continue
+            if g_label not in allowed:
+                invalid_group_errors.append(
+                    f"  - {sid}({spec['label']}) 中出现未授权二级分组「{g_label}」，仅允许：{' / '.join(allowed)}"
+                )
+                continue
             raw_items = grp.get("items") or []
             items_out = []
             for it in raw_items:
@@ -259,11 +319,18 @@ def build_render_data(raw: dict[str, Any], seed: int | None) -> tuple[dict[str, 
                     items_out.append({"label": it.strip(), "flow": 50})
                 elif isinstance(it, dict) and str(it.get("label", "")).strip():
                     items_out.append(normalize_item(it, valid_ids))
-            if g_label and items_out:
-                groups_out.append({"label": g_label, "items": items_out})
+            if items_out:
+                merged_groups.setdefault(g_label, []).extend(items_out)
+        groups_out = [{"label": lbl, "items": merged_groups[lbl]} for lbl in allowed if lbl in merged_groups]
         if groups_out:
             score = calc_sector_score(groups_out)
             active_entries.append((spec, sec, groups_out, score))
+
+    if invalid_group_errors:
+        raise ValueError(
+            "以下二级分组不在官方白名单内，请严格按 PROMPT.md 中的锁定名称填写：\n"
+            + "\n".join(invalid_group_errors)
+        )
 
     if not active_entries:
         raise ValueError("sectors 中没有任何有效内容，请至少填写 1 个大区（如 usage / tools / models）。")
@@ -293,10 +360,10 @@ def build_render_data(raw: dict[str, Any], seed: int | None) -> tuple[dict[str, 
         else:
             angle_deg = ANGLE_PRESETS[n_active][idx]
 
-        total_items = sum(len(g["items"]) for g in groups_out)
-        hero_num = str(sec.get("hero_num", "")).strip() or str(total_items)
-        hero_unit = str(sec.get("hero_unit", "")).strip() or spec["default_unit"]
-        stat_text = str(sec.get("stat", "")).strip() or f"{hero_num} {hero_unit}"
+        auto_count = calc_auto_hero_count(spec["id"], groups_out)
+        hero_num = str(auto_count)
+        hero_unit = spec["default_unit"]
+        stat_text = f"{hero_num} {hero_unit}"
 
         categories_out.append({
             "id": spec["id"],

@@ -18,8 +18,6 @@
   ],
   "sectors": {
     "usage": {
-      "hero_num": "4",
-      "hero_unit": "大领域",
       "groups": [
         {
           "label": "工作/专业",
@@ -278,8 +276,6 @@
       ]
     },
     "tools": {
-      "hero_num": "273",
-      "hero_unit": "技能 · 46 巡检",
       "groups": [
         {
           "label": "技能/插件库",
@@ -506,11 +502,9 @@
       ]
     },
     "models": {
-      "hero_num": "28",
-      "hero_unit": "别名 · 5 通道",
       "groups": [
         {
-          "label": "第三方中转站",
+          "label": "第三方中转",
           "items": [
             {
               "id": "mod_cm",
@@ -538,7 +532,7 @@
           ]
         },
         {
-          "label": "官方会员登录",
+          "label": "官方会员",
           "items": [
             {
               "id": "mod_agy",
@@ -609,7 +603,7 @@
           ]
         },
         {
-          "label": "统一路由网关",
+          "label": "路由/反代网关",
           "items": [
             {
               "id": "mod_magpie",
@@ -635,21 +629,37 @@
           ]
         },
         {
-          "label": "本地模型",
+          "label": "多模态/专项",
           "items": [
             {
-              "label": "本地向量与重排",
-              "weight": 40,
-              "extra_dots": 2
-            },
-            {
-              "label": "语音合成引擎",
-              "weight": 48,
-              "extra_dots": 2,
+              "label": "语音 (TTS/STT)",
+              "weight": 76,
               "children": [
                 {
-                  "label": "豆包 / Edge / IndexTTS",
+                  "label": "豆包语音 2.0",
+                  "weight": 52
+                },
+                {
+                  "label": "Edge TTS",
                   "weight": 34
+                },
+                {
+                  "label": "IndexTTS (本地)",
+                  "weight": 48
+                }
+              ]
+            },
+            {
+              "label": "向量/重排",
+              "weight": 68,
+              "children": [
+                {
+                  "label": "本地向量嵌入",
+                  "weight": 46
+                },
+                {
+                  "label": "本地重排模型",
+                  "weight": 42
                 }
               ]
             }
@@ -658,8 +668,6 @@
       ]
     },
     "hardware": {
-      "hero_num": "5",
-      "hero_unit": "台跨机",
       "groups": [
         {
           "label": "主力宿主",
@@ -815,8 +823,6 @@
       ]
     },
     "entry": {
-      "hero_num": "7",
-      "hero_unit": "路入口",
       "groups": [
         {
           "label": "IM 软件",
@@ -939,11 +945,9 @@
       ]
     },
     "memory": {
-      "hero_num": "7700+",
-      "hero_unit": "文档 · 双引擎",
       "groups": [
         {
-          "label": "Agent 默认记忆",
+          "label": "内置记忆",
           "items": [
             {
               "label": "常驻记忆本",

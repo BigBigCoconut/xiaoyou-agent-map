@@ -928,7 +928,7 @@
       textEl.setAttribute("font-size", fs.toFixed(2));
       let metrics = getTextCornerMaxDist(textEl, cx, cy);
       let guard = 0;
-      while ((metrics.maxDist > safeR || metrics.width > maxWidth) && fs > minFs && guard < 40) {
+      while ((metrics.maxDist > safeR || metrics.width > maxWidth) && fs > minFs && guard < 120) {
         fs = Math.max(minFs, fs - 0.5);
         textEl.setAttribute("font-size", fs.toFixed(2));
         if (fs < initFs * 0.85) {
@@ -1167,8 +1167,15 @@
         "stroke-width": "0.8"
       }, g);
 
-      const nameText = DATA.center.product || DATA.center.name || "Hermes";
-      const nameFs = 44;
+      const nameText = String(DATA.center.product || DATA.center.name || "Hermes").trim();
+      const l0SafeR = l0Node.r - 12;
+      const parts = nameText.length > 8 && nameText.includes(" ") ? nameText.split(/\s+/) : [nameText];
+      let l0Lines = [nameText];
+      if (parts.length >= 2) {
+        const mid = Math.ceil(parts.length / 2);
+        l0Lines = [parts.slice(0, mid).join(" "), parts.slice(mid).join(" ")];
+      }
+      const nameFs = l0Lines.length > 1 ? 30 : 44;
       const nameEl = el("text", {
         x: CX,
         y: CY,
@@ -1179,10 +1186,31 @@
         "font-weight": "900",
         "letter-spacing": "0.02em"
       }, g);
-      nameEl.textContent = nameText;
-
-      const l0SafeR = l0Node.r - 10;
-      fitTextInsideCircle(nameEl, CX, CY, l0SafeR, nameFs, 12, l0Node.r * 1.56);
+      if (l0Lines.length === 1) {
+        nameEl.textContent = l0Lines[0];
+        fitTextInsideCircle(nameEl, CX, CY, l0SafeR, nameFs, 12, l0Node.r * 1.56);
+      } else {
+        const renderL0Lines = (fs) => {
+          while (nameEl.firstChild) nameEl.removeChild(nameEl.firstChild);
+          nameEl.setAttribute("font-size", fs.toFixed(2));
+          const lh = fs * 1.15;
+          const totalH = (l0Lines.length - 1) * lh;
+          l0Lines.forEach((ln, idx) => {
+            const ts = el("tspan", { x: CX, y: (CY - totalH / 2 + idx * lh).toFixed(2) }, nameEl);
+            ts.textContent = ln;
+          });
+        };
+        let curFs = nameFs;
+        renderL0Lines(curFs);
+        let m = getTextCornerMaxDist(nameEl, CX, CY);
+        let guard = 0;
+        while ((m.maxDist > l0SafeR || m.width > l0Node.r * 1.56) && curFs > 12 && guard < 120) {
+          curFs = Math.max(12, curFs - 0.5);
+          renderL0Lines(curFs);
+          m = getTextCornerMaxDist(nameEl, CX, CY);
+          guard++;
+        }
+      }
       l0Node.innerTextEls = [nameEl];
     }
 
