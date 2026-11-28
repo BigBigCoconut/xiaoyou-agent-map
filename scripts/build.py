@@ -280,11 +280,18 @@ def build_render_data(raw: dict[str, Any], seed: int | None) -> tuple[dict[str, 
         else:
             ratio = 0.90
 
-        # 6 个区全有则沿用精调黄金角度；少于 6 个区则均匀分布 360°
+        # 6 个区全有则沿用精调黄金角度；少于 6 个区则按对称角度分布，天生避开左上/右上角
+        ANGLE_PRESETS = {
+            1: [-90.0],
+            2: [180.0, 0.0],
+            3: [-90.0, 30.0, 150.0],
+            4: [-90.0, 0.0, 90.0, 180.0],
+            5: [-90.0, -18.0, 54.0, 126.0, 198.0],
+        }
         if n_active == 6:
             angle_deg = spec["angleDeg"]
         else:
-            angle_deg = round(-126 + idx * (360.0 / n_active), 1)
+            angle_deg = ANGLE_PRESETS[n_active][idx]
 
         total_items = sum(len(g["items"]) for g in groups_out)
         hero_num = str(sec.get("hero_num", "")).strip() or str(total_items)

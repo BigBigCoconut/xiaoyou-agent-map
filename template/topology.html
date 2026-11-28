@@ -853,7 +853,7 @@
       }
 
       const startPt = getEdgePoint(d.parent, d.x, d.y, 4.5);
-      el("line", {
+      d.lineEl = el("line", {
         x1: startPt.x.toFixed(1), y1: startPt.y.toFixed(1),
         x2: d.x.toFixed(1), y2: d.y.toFixed(1),
         stroke: d.color,
@@ -863,7 +863,7 @@
         "data-cat": d.catId
       }, layerDotLinks);
 
-      el("circle", {
+      d.circleEl = el("circle", {
         cx: d.x.toFixed(1), cy: d.y.toFixed(1), r: d.r.toFixed(2),
         fill: d.color,
         opacity: (0.42 + rng() * 0.28).toFixed(2),
@@ -1392,9 +1392,178 @@
       return { bx: fbx, by: fby, bw: fbw, bh: fbh, bestAspect: bAsp };
     }
 
-    const fitted = fitBoxToAspect(minX - pad, minY - pad, maxX + pad, maxY + pad);
+    function calcMinGapCore(cardRect) {
+      let minD = Infinity;
+      placedLabelRects.forEach(r => { const d = rectToRectDist(cardRect, r); if (d < minD) minD = d; });
+      obstacleCircles.forEach(c => { const d = circleToRectDist(c.cx, c.cy, c.rawR, cardRect); if (d < minD) minD = d; });
+      return minD;
+    }
+
+    const posterCornerRects = [];
+    function pushCornerRect(gEl) {
+      const bb = gEl.getBBox();
+      posterCornerRects.push({ x: bb.x, y: bb.y, w: bb.width, h: bb.height });
+      return { x: bb.x, y: bb.y, w: bb.width, h: bb.height };
+    }
+    function drawBrackets(bx0, by0, bw0, bh0) {
+      const arm = 18;
+      const inset = 24;
+      const frameColor = "rgba(242, 240, 235, 0.34)";
+      const bracketCoords = [
+        `M ${bx0 + inset} ${by0 + inset + arm} L ${bx0 + inset} ${by0 + inset} L ${bx0 + inset + arm} ${by0 + inset}`,
+        `M ${bx0 + bw0 - inset - arm} ${by0 + inset} L ${bx0 + bw0 - inset} ${by0 + inset} L ${bx0 + bw0 - inset} ${by0 + inset + arm}`,
+        `M ${bx0 + inset} ${by0 + bh0 - inset - arm} L ${bx0 + inset} ${by0 + bh0 - inset} L ${bx0 + inset + arm} ${by0 + bh0 - inset}`,
+        `M ${bx0 + bw0 - inset - arm} ${by0 + bh0 - inset} L ${bx0 + bw0 - inset} ${by0 + bh0 - inset} L ${bx0 + bw0 - inset} ${by0 + bh0 - inset - arm}`
+      ];
+      bracketCoords.forEach(d => {
+        el("path", { d, fill: "none", stroke: frameColor, "stroke-width": "1.4", opacity: "0.72" }, layerPoster);
+      });
+    }
+
+    function renderPosterCorners(bx0, by0, bw0, bh0) {
+      while (layerPoster.firstChild) layerPoster.removeChild(layerPoster.firstChild);
+      posterCornerRects.length = 0;
+
+      drawBrackets(bx0, by0, bw0, bh0);
+      const uiScale = Math.max(0.68, Math.min(1.0, bw0 / 1750));
+      const M = Math.round(48 * uiScale);
+      const leftX = bx0 + M;
+      const rightX = bx0 + bw0 - M;
+      const topY = by0 + Math.round(36 * uiScale);
+
+      // 1) 左上角：5 个特质标签（左对齐竖排，去小字标题，极简干练）
+      const gTopLeft = el("g", { id: "poster-tags" }, layerPoster);
+      const tagFs = Number((27 * uiScale).toFixed(1));
+      const hashFs = Number((25 * uiScale).toFixed(1));
+      const tagStartY = topY + Math.round(14 * uiScale);
+      const tagLineH = Math.round(36 * uiScale);
+      tagList.forEach((tg, idx) => {
+        const ty = tagStartY + idx * tagLineH;
+        const rowEl = el("text", {
+          x: leftX, y: ty,
+          "text-anchor": "start",
+          "dominant-baseline": "central",
+          fill: "#F2F0EB",
+          "font-size": String(tagFs),
+          "font-weight": "700",
+          "letter-spacing": "0.03em"
+        }, gTopLeft);
+        const hashSpan = el("tspan", {
+          fill: "#D65A4C",
+          "font-size": String(hashFs),
+          "font-weight": "700"
+        }, rowEl);
+        hashSpan.textContent = "#";
+        const bodySpan = el("tspan", {
+          fill: "#F2F0EB",
+          "font-size": String(tagFs),
+          "font-weight": "700",
+          dx: String(Math.round(5 * uiScale))
+        }, rowEl);
+        bodySpan.textContent = tg;
+      });
+      const tlRect = pushCornerRect(gTopLeft);
+
+      // 2) 右上角：年龄 + 姓名（姓名在最右，去小字标题，底部细基准线 + 朱砂红短强调条）
+      const gTopRight = el("g", { id: "poster-identity" }, layerPoster);
+      const idValY = topY + Math.round(20 * uiScale);
+      const COL_PAD = Math.round(26 * uiScale);
+      const nameFs = Number((42 * uiScale).toFixed(1));
+      const ageFs = Number((32 * uiScale).toFixed(1));
+
+      // 姓名在最右
+      const nameEl = el("text", {
+        x: rightX, y: idValY,
+        "text-anchor": "end",
+        "dominant-baseline": "central",
+        fill: "#F2F0EB",
+        "font-size": String(nameFs),
+        "font-weight": "800",
+        "letter-spacing": "0.04em"
+      }, gTopRight);
+      nameEl.textContent = prof.name;
+      const nameBB = nameEl.getBBox();
+
+      // 竖向细分隔线
+      const divX = nameBB.x - COL_PAD;
+      const divHalf = Math.round(18 * uiScale);
+      el("line", {
+        x1: divX, y1: idValY - divHalf, x2: divX, y2: idValY + divHalf,
+        stroke: "rgba(242, 240, 235, 0.22)", "stroke-width": "1.2"
+      }, gTopRight);
+
+      // 年龄在左
+      const ageEl = el("text", {
+        x: divX - COL_PAD, y: idValY + Math.round(2 * uiScale),
+        "text-anchor": "end",
+        "dominant-baseline": "central",
+        fill: "#C8CDD6",
+        "font-size": String(ageFs),
+        "font-weight": "700",
+        "letter-spacing": "0.03em"
+      }, gTopRight);
+      ageEl.textContent = prof.ageText;
+      const ageBB = ageEl.getBBox();
+
+      // 底部细基准线 + 姓名下方朱砂红强调条
+      const ruleY = idValY + Math.round(34 * uiScale);
+      el("line", {
+        x1: ageBB.x, y1: ruleY, x2: rightX, y2: ruleY,
+        stroke: "rgba(242, 240, 235, 0.16)", "stroke-width": "1"
+      }, gTopRight);
+      el("rect", {
+        x: nameBB.x, y: ruleY - 1.5, width: Math.max(40, Math.round(rightX - nameBB.x)), height: 3,
+        fill: "#BD4B3E"
+      }, gTopRight);
+
+      const trRect = pushCornerRect(gTopRight);
+      return { tlRect, trRect };
+    }
+
+    // 硬保证：自动迭代外扩画布外边距，确保左上/右上角文字与所有星图节点/文字至少保持 32px 净空
+    const MIN_CORNER_GAP = 32;
+    let curMinX = minX - pad, curMinY = minY - pad, curMaxX = maxX + pad, curMaxY = maxY + pad;
+    let fitted = fitBoxToAspect(curMinX, curMinY, curMaxX, curMaxY);
     let bx = fitted.bx, by = fitted.by, bw = fitted.bw, bh = fitted.bh;
-    const bestAspect = fitted.bestAspect;
+    let bestAspect = fitted.bestAspect;
+
+    for (let iter = 0; iter < 30; iter++) {
+      const { tlRect, trRect } = renderPosterCorners(bx, by, bw, bh);
+      const tlGap = calcMinGapCore(tlRect);
+      const trGap = calcMinGapCore(trRect);
+      const horizontalCollision = (tlRect.x + tlRect.w + 48) > trRect.x;
+      if (tlGap >= MIN_CORNER_GAP && trGap >= MIN_CORNER_GAP && !horizontalCollision) {
+        break;
+      }
+      const step = 52;
+      if (tlGap < MIN_CORNER_GAP) {
+        curMinX -= step;
+        curMinY -= step * 0.72;
+      }
+      if (trGap < MIN_CORNER_GAP) {
+        curMaxX += step;
+        curMinY -= step * 0.72;
+      }
+      if (horizontalCollision) {
+        curMinX -= step;
+        curMaxX += step;
+      }
+      fitted = fitBoxToAspect(curMinX, curMinY, curMaxX, curMaxY);
+      bx = fitted.bx; by = fitted.by; bw = fitted.bw; bh = fitted.bh;
+      bestAspect = fitted.bestAspect;
+    }
+
+    // 角落净空防误伤：移除落入左上/右上安全区内的纯装饰星点
+    const DOT_CLEAR_PAD = 28;
+    for (let i = dots.length - 1; i >= 0; i--) {
+      const d = dots[i];
+      const inCorner = posterCornerRects.some(cr => circleIntersectsRect(d.x, d.y, d.r, cr, DOT_CLEAR_PAD));
+      if (inCorner) {
+        if (d.lineEl && d.lineEl.parentNode) d.lineEl.parentNode.removeChild(d.lineEl);
+        if (d.circleEl && d.circleEl.parentNode) d.circleEl.parentNode.removeChild(d.circleEl);
+        dots.splice(i, 1);
+      }
+    }
 
     const exportW = bw >= bh ? 3200 : Math.round(3200 * (bw / bh));
     const exportH = bh > bw ? 3200 : Math.round(3200 * (bh / bw));
@@ -1455,122 +1624,6 @@
         opacity: "0.85"
       }, layerSectors);
     });
-
-    const posterCornerRects = [];
-    function pushCornerRect(gEl) {
-      const bb = gEl.getBBox();
-      posterCornerRects.push({ x: bb.x, y: bb.y, w: bb.width, h: bb.height });
-    }
-    function drawBrackets() {
-      const arm = 18;
-      const inset = 24;
-      const frameColor = "rgba(242, 240, 235, 0.34)";
-      const bracketCoords = [
-        `M ${bx + inset} ${by + inset + arm} L ${bx + inset} ${by + inset} L ${bx + inset + arm} ${by + inset}`,
-        `M ${bx + bw - inset - arm} ${by + inset} L ${bx + bw - inset} ${by + inset} L ${bx + bw - inset} ${by + inset + arm}`,
-        `M ${bx + inset} ${by + bh - inset - arm} L ${bx + inset} ${by + bh - inset} L ${bx + inset + arm} ${by + bh - inset}`,
-        `M ${bx + bw - inset - arm} ${by + bh - inset} L ${bx + bw - inset} ${by + bh - inset} L ${bx + bw - inset} ${by + bh - inset - arm}`
-      ];
-      bracketCoords.forEach(d => {
-        el("path", { d, fill: "none", stroke: frameColor, "stroke-width": "1.4", opacity: "0.72" }, layerPoster);
-      });
-    }
-
-    {
-      drawBrackets();
-      const uiScale = Math.max(0.68, Math.min(1.0, bw / 1750));
-      const M = Math.round(48 * uiScale);
-      const leftX = bx + M;
-      const rightX = bx + bw - M;
-      const topY = by + Math.round(36 * uiScale);
-
-      // 1) 左上角：5 个特质标签（左对齐竖排，去小字标题，极简干练）
-      const gTopLeft = el("g", { id: "poster-tags" }, layerPoster);
-      const tagFs = Number((27 * uiScale).toFixed(1));
-      const hashFs = Number((25 * uiScale).toFixed(1));
-      const tagStartY = topY + Math.round(14 * uiScale);
-      const tagLineH = Math.round(36 * uiScale);
-      tagList.forEach((tg, idx) => {
-        const ty = tagStartY + idx * tagLineH;
-        const rowEl = el("text", {
-          x: leftX, y: ty,
-          "text-anchor": "start",
-          "dominant-baseline": "central",
-          fill: "#F2F0EB",
-          "font-size": String(tagFs),
-          "font-weight": "700",
-          "letter-spacing": "0.03em"
-        }, gTopLeft);
-        const hashSpan = el("tspan", {
-          fill: "#D65A4C",
-          "font-size": String(hashFs),
-          "font-weight": "700"
-        }, rowEl);
-        hashSpan.textContent = "#";
-        const bodySpan = el("tspan", {
-          fill: "#F2F0EB",
-          "font-size": String(tagFs),
-          "font-weight": "700",
-          dx: String(Math.round(5 * uiScale))
-        }, rowEl);
-        bodySpan.textContent = tg;
-      });
-      pushCornerRect(gTopLeft);
-
-      // 2) 右上角：年龄 + 姓名（姓名在最右，去小字标题，底部细基准线 + 朱砂红短强调条）
-      const gTopRight = el("g", { id: "poster-identity" }, layerPoster);
-      const idValY = topY + Math.round(20 * uiScale);
-      const COL_PAD = Math.round(26 * uiScale);
-      const nameFs = Number((42 * uiScale).toFixed(1));
-      const ageFs = Number((32 * uiScale).toFixed(1));
-
-      // 姓名在最右
-      const nameEl = el("text", {
-        x: rightX, y: idValY,
-        "text-anchor": "end",
-        "dominant-baseline": "central",
-        fill: "#F2F0EB",
-        "font-size": String(nameFs),
-        "font-weight": "800",
-        "letter-spacing": "0.04em"
-      }, gTopRight);
-      nameEl.textContent = prof.name;
-      const nameBB = nameEl.getBBox();
-
-      // 竖向细分隔线
-      const divX = nameBB.x - COL_PAD;
-      const divHalf = Math.round(18 * uiScale);
-      el("line", {
-        x1: divX, y1: idValY - divHalf, x2: divX, y2: idValY + divHalf,
-        stroke: "rgba(242, 240, 235, 0.22)", "stroke-width": "1.2"
-      }, gTopRight);
-
-      // 年龄在左
-      const ageEl = el("text", {
-        x: divX - COL_PAD, y: idValY + Math.round(2 * uiScale),
-        "text-anchor": "end",
-        "dominant-baseline": "central",
-        fill: "#C8CDD6",
-        "font-size": String(ageFs),
-        "font-weight": "700",
-        "letter-spacing": "0.03em"
-      }, gTopRight);
-      ageEl.textContent = prof.ageText;
-      const ageBB = ageEl.getBBox();
-
-      // 底部细基准线 + 姓名下方朱砂红强调条
-      const ruleY = idValY + Math.round(34 * uiScale);
-      el("line", {
-        x1: ageBB.x, y1: ruleY, x2: rightX, y2: ruleY,
-        stroke: "rgba(242, 240, 235, 0.16)", "stroke-width": "1"
-      }, gTopRight);
-      el("rect", {
-        x: nameBB.x, y: ruleY - 1.5, width: Math.max(40, Math.round(rightX - nameBB.x)), height: 3,
-        fill: "#BD4B3E"
-      }, gTopRight);
-
-      pushCornerRect(gTopRight);
-    }
     // ================= 真实 SVG DOM 审计与 TOPO_STATS 输出 =================
     function auditTopology() {
       const bboxes = allLabelEntries.map(entry => {
