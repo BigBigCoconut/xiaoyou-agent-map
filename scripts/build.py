@@ -6,6 +6,7 @@ xiaoyou-agent-map 一站式构建脚本（纯 Python 3 标准库，零外部依�
   python3 scripts/build.py my_agent.json
   python3 scripts/build.py examples/sample_input.json --out output/xiaoyou
   python3 scripts/build.py my_agent.json --seed 42
+  python3 scripts/build.py my_agent.json --browser /path/to/chrome
 """
 
 from __future__ import annotations
@@ -419,41 +420,134 @@ def build_render_data(raw: dict[str, Any], seed: int | None) -> tuple[dict[str, 
     return data, warnings
 
 
-def find_browser() -> str | None:
+def find_browser(explicit_path: str | None = None) -> tuple[str | None, str | None]:
+    """返回 (browser_path, error_msg)。优先顺序：--browser > 环境变量 > PATH > 常见路径 > Playwright/Puppeteer 缓存。"""
+    if explicit_path:
+        expanded = os.path.expanduser(explicit_path)
+        if os.path.isfile(expanded):
+            return expanded, None
+        found = shutil.which(expanded)
+        if found:
+            return found, None
+        return None, f"指定的浏览器路径不存在或不可执行：{explicit_path}"
+
+    for env_key in (
+        "CHROME_PATH",
+        "CHROMIUM_PATH",
+        "BROWSER_PATH",
+        "PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH",
+        "PUPPETEER_EXECUTABLE_PATH",
+    ):
+        val = os.environ.get(env_key, "").strip()
+        if not val:
+            continue
+        expanded = os.path.expanduser(val)
+        if os.path.isfile(expanded):
+            return expanded, None
+        found = shutil.which(expanded)
+        if found:
+            return found, None
+
     candidates = [
         "google-chrome",
         "google-chrome-stable",
         "chromium",
         "chromium-browser",
+        "chrome",
         "microsoft-edge",
         "microsoft-edge-stable",
         "msedge",
+        "brave-browser",
+        "brave",
     ]
     for name in candidates:
         found = shutil.which(name)
         if found:
-            return found
+            return found, None
 
-    # macOS / Windows 常见绝对路径兜底
+    home = Path.home()
     extra_paths = [
+        # Linux 常见路径
+        "/usr/bin/google-chrome",
+        "/usr/bin/google-chrome-stable",
+        "/usr/bin/chromium",
+        "/usr/bin/chromium-browser",
+        "/snap/bin/chromium",
+        "/opt/google/chrome/chrome",
+        "/usr/local/bin/google-chrome",
+        "/usr/local/bin/chromium",
+        "/usr/local/bin/chrome",
+        str(home / ".local" / "bin" / "google-chrome"),
+        str(home / ".local" / "bin" / "chromium"),
+        str(home / ".local" / "bin" / "chrome"),
+        # macOS 常见路径
         "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome",
         "/Applications/Microsoft Edge.app/Contents/MacOS/Microsoft Edge",
         "/Applications/Chromium.app/Contents/MacOS/Chromium",
+        "/Applications/Brave Browser.app/Contents/MacOS/Brave Browser",
+        # Windows 常见路径
         r"C:\Program Files\Google\Chrome\Application\chrome.exe",
         r"C:\Program Files (x86)\Google\Chrome\Application\chrome.exe",
         r"C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe",
         r"C:\Program Files\Microsoft\Edge\Application\msedge.exe",
     ]
+    local_app_data = os.environ.get("LOCALAPPDATA", "").strip()
+    if local_app_data:
+        extra_paths.extend([
+            str(Path(local_app_data) / "Google" / "Chrome" / "Application" / "chrome.exe"),
+            str(Path(local_app_data) / "Chromium" / "Application" / "chrome.exe"),
+        ])
+
     for p in extra_paths:
         if os.path.isfile(p):
-            return p
-    return None
+            return p, None
+
+    # 无桌面服务器常见的 Playwright / Puppeteer 内置 Chromium 缓存探测
+    playwright_roots: list[Path] = []
+    pw_env = os.environ.get("PLAYWRIGHT_BROWSERS_PATH", "").strip()
+    if pw_env and pw_env != "0":
+        playwright_roots.append(Path(os.path.expanduser(pw_env)))
+    playwright_roots.extend([
+        home / ".cache" / "ms-playwright",
+        home / "Library" / "Caches" / "ms-playwright",
+    ])
+    if local_app_data:
+        playwright_roots.append(Path(local_app_data) / "ms-playwright")
+
+    pw_globs = [
+        "chromium-*/chrome-linux/chrome",
+        "chromium-*/chrome-linux64/chrome",
+        "chromium-*/chrome-mac*/Chromium.app/Contents/MacOS/Chromium",
+        "chromium-*/chrome-win*/chrome.exe",
+    ]
+    for root in playwright_roots:
+        if not root.is_dir():
+            continue
+        for pat in pw_globs:
+            matches = sorted(root.glob(pat), reverse=True)
+            for m in matches:
+                if m.is_file():
+                    return str(m), None
+
+    puppeteer_root = home / ".cache" / "puppeteer"
+    if puppeteer_root.is_dir():
+        for pat in (
+            "chrome/*/chrome-linux*/chrome",
+            "chrome/*/chrome-mac*/Google Chrome for Testing.app/Contents/MacOS/Google Chrome for Testing",
+            "chrome/*/chrome-win*/chrome.exe",
+        ):
+            matches = sorted(puppeteer_root.glob(pat), reverse=True)
+            for m in matches:
+                if m.is_file():
+                    return str(m), None
+
+    return None, "未检测到本机 Chrome / Edge / Chromium（可用 --browser <路径> 或设置 CHROME_PATH 环境变量指定）"
 
 
-def export_png(html_path: Path, png_path: Path) -> tuple[bool, str]:
-    browser = find_browser()
+def export_png(html_path: Path, png_path: Path, browser_path: str | None = None) -> tuple[bool, str]:
+    browser, err = find_browser(browser_path)
     if not browser:
-        return False, "未检测到本机 Chrome / Edge / Chromium"
+        return False, err or "未检测到本机 Chrome / Edge / Chromium"
 
     file_url = html_path.resolve().as_uri() + "?headless=1"
     cmd = [
@@ -483,6 +577,7 @@ def main() -> int:
     parser.add_argument("input_json", help="Agent 填好的 JSON 文件路径（如 my_agent.json）")
     parser.add_argument("--out", default="", help="输出文件前缀（不含扩展名），默认 output/<agent名>_map")
     parser.add_argument("--seed", type=int, default=None, help="可选随机种子（用于复现抽签结果；不传则真随机）")
+    parser.add_argument("--browser", "--chrome", dest="browser", default=None, help="手动指定 Chrome/Chromium/Edge 可执行文件路径（也可用 CHROME_PATH 环境变量）")
     parser.add_argument("--no-png", action="store_true", help="只生成 HTML，不调用无头浏览器导 PNG")
     parser.add_argument("--allow-sensitive", action="store_true", help="跳过隐私敏感词拦截（仅在确认误报时使用）")
     args = parser.parse_args()
@@ -540,7 +635,7 @@ def main() -> int:
 
     # 4. 导出高清 PNG
     if not args.no_png:
-        ok, info = export_png(html_path, png_path)
+        ok, info = export_png(html_path, png_path, browser_path=args.browser)
         if ok:
             size_kb = png_path.stat().st_size / 1024
             print(f"[成功] 已导出高清 PNG：{png_path} ({size_kb:.0f} KB, 浏览器: {info})")

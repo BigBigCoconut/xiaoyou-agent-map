@@ -17,7 +17,26 @@
 - **纯填空，不让模型自己画图**：画布配色、防重叠物理布局、字号层级、动态画幅、少配自动均分圆盘全部锁死在 `template/topology.html` 和 `scripts/build.py` 里，再弱的模型也能出同款质感。
 - **内置 201 词趣味标签库 + 真随机抽签**：你的 Agent 按契合度排出 Top 10，脚本自动保底第 1 名、从第 2~10 名真随机抽 4 个上墙，每次都有梗。
 - **自动隐私防泄密**：脚本内置脱敏检测，自动拦截邮箱、IP、API Key/Token、手机号和本地绝对路径，防止晒图翻车。
-- **零外部依赖**：纯 Python 3 标准库运行，无需 `pip install`。自动调用本机 Chrome / Edge 静默导出 3200×2560 高清 PNG；如果没有装浏览器，也会输出单文件 HTML，双击打开点右下角「保存高清 PNG」即可。
+- **零外部依赖**：纯 Python 3 标准库运行，无需 `pip install`。自动调用本机 Chrome / Edge / Chromium 静默导出 3200×2560 高清 PNG；如果没有装浏览器，也会输出单文件 HTML，双击打开点右下角「保存高清 PNG」即可。
+
+## 无桌面服务器 / 浏览器路径说明
+
+`scripts/build.py` 导出 PNG 时会按以下顺序自动探测浏览器：
+
+1. 命令行参数 `--browser`（或 `--chrome`）
+2. 环境变量 `CHROME_PATH` / `CHROMIUM_PATH` / `BROWSER_PATH` / `PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH` / `PUPPETEER_EXECUTABLE_PATH`
+3. `PATH` 与系统常见路径（Chrome / Chromium / Edge / Brave）
+4. Playwright / Puppeteer 缓存目录（`~/.cache/ms-playwright`、`~/.cache/puppeteer`）
+
+无桌面环境或自定义安装路径下，**无需手动建软链**，直接指定路径即可：
+
+```bash
+python3 scripts/build.py my_agent.json --browser /path/to/chrome
+# 或
+CHROME_PATH=/path/to/chrome python3 scripts/build.py my_agent.json
+```
+
+如果机器完全没有装浏览器，脚本仍会正常生成 `output/<name>_map.html`，拖到本地浏览器打开点右下角「保存高清 PNG」即可。
 
 ## 仓库结构
 

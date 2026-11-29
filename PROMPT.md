@@ -161,7 +161,7 @@ python3 scripts/build.py my_agent.json
 2. 6 大区二级白名单强校验（写错分组名会直接报错并列出允许名称）
 3. 201 词库验词（有错词会提示最相近的库内词）+ 保底 Top 1 真随机抽 4 个标签
 4. 一级计数按真实节点自动去重计算
-5. 渲染交互网页 `output/<name>_map.html` 并自动调用本机 Chrome / Edge 导出高清图片 `output/<name>_map.png`
+5. 渲染交互网页 `output/<name>_map.html` 并自动调用本机 Chrome / Chromium / Edge（含 Playwright/Puppeteer 缓存）导出高清图片 `output/<name>_map.png`；若在无桌面服务器未自动找到浏览器，可通过 `--browser /path/to/chrome` 或 `CHROME_PATH` 环境变量指定路径，无需手动建软链。
 
 完成后：
 - 请**同时**把生成的 `output/<name>_map.png` 高清图和可交互网页 `output/<name>_map.html` 一起发给用户（同时告知本次抽中的 5 个标签）。
